@@ -3,15 +3,23 @@
  */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import type { UserListResponse, User } from '@/lib/api-types';
 
 // Fetch all users with filters
 export function useUsers(filters?: { page?: number; limit?: number; search?: string; status?: string }) {
   return useQuery({
     queryKey: ['users', filters],
     queryFn: async () => {
-      const response = await apiClient.get('/user/all', { params: filters });
-      // Extract actual data from backend response format: { success, data, meta }
-      return response.data.data;
+      try {
+        const response = await apiClient.get<UserListResponse>('/user/all', { params: filters });
+        // Extract actual data from backend response format: { success, data, meta }
+        // Return the data array, or empty array if undefined
+        return response?.data?.data || [];
+      } catch (error) {
+        console.error('Error fetching users:', error);
+        // Re-throw the error so React Query can handle it properly
+        throw error;
+      }
     },
   });
 }
@@ -21,9 +29,15 @@ export function useUser(id: number | null) {
   return useQuery({
     queryKey: ['users', id],
     queryFn: async () => {
-      const response = await apiClient.get(`/user/${id}`);
-      // Extract actual data from backend response format: { success, data, meta }
-      return response.data.data;
+      try {
+        const response = await apiClient.get<User>(`/user/${id}`);
+        // Extract actual data from backend response format: { success, data, meta }
+        return response?.data || null;
+      } catch (error) {
+        console.error('Error fetching user:', error);
+        // Re-throw the error so React Query can handle it properly
+        throw error;
+      }
     },
     enabled: !!id, // Only fetch if ID is provided
   });

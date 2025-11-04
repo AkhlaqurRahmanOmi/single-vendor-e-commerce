@@ -50,6 +50,9 @@ class ApiClient {
           console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`, {
             params: config.params,
             data: config.data,
+            hasAuthHeader: !!config.headers.Authorization,
+            authHeaderPreview: config.headers.Authorization ?
+              config.headers.Authorization.substring(0, 20) + '...' : 'None',
           });
         }
 

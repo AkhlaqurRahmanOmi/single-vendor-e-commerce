@@ -3,6 +3,7 @@
  */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import type { Product } from '@/lib/types/admin';
 
 // Fetch all products with filters
 export function useProducts(filters?: {
@@ -17,9 +18,16 @@ export function useProducts(filters?: {
   return useQuery({
     queryKey: ['products', filters],
     queryFn: async () => {
-      const response = await apiClient.get('/catalog/products', { params: filters });
-      // Extract actual data from backend response format: { success, data, meta }
-      return response.data.data;
+      try {
+        const response = await apiClient.get<{ data: Product[]; meta?: any }>('/catalog/products', { params: filters });
+        // Extract actual data from backend response format: { success, data, meta }
+        // Return the data array, or empty array if undefined
+        return response?.data?.data || [];
+      } catch (error) {
+        console.error('Error fetching products:', error);
+        // Re-throw the error so React Query can handle it properly
+        throw error;
+      }
     },
   });
 }
@@ -29,9 +37,15 @@ export function useProduct(id: number | null) {
   return useQuery({
     queryKey: ['products', id],
     queryFn: async () => {
-      const response = await apiClient.get(`/catalog/products/${id}`);
-      // Extract actual data from backend response format: { success, data, meta }
-      return response.data.data;
+      try {
+        const response = await apiClient.get<Product>(`/catalog/products/${id}`);
+        // Extract actual data from backend response format: { success, data, meta }
+        return response?.data || null;
+      } catch (error) {
+        console.error('Error fetching product:', error);
+        // Re-throw the error so React Query can handle it properly
+        throw error;
+      }
     },
     enabled: !!id,
   });
@@ -43,9 +57,9 @@ export function useCreateProduct() {
 
   return useMutation({
     mutationFn: async (productData: any) => {
-      const response = await apiClient.post('/catalog/products', productData);
+      const response = await apiClient.post<Product>('/catalog/products', productData);
       // Extract actual data from backend response format: { success, data, meta }
-      return response.data.data;
+      return response?.data || null;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['products'] });
@@ -59,8 +73,8 @@ export function useUpdateProduct() {
 
   return useMutation({
     mutationFn: async ({ id, data }: { id: number; data: any }) => {
-      const response = await apiClient.patch(`/catalog/products/${id}`, data);
-      return response.data;
+      const response = await apiClient.patch<Product>(`/catalog/products/${id}`, data);
+      return response?.data || null;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['products'] });

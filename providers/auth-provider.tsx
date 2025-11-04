@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api-client';
 import { tokenStorage } from '@/lib/token-storage';
 import { LoginCredentials } from '@/lib/api-types';
+import { debugJWTToken } from '@/lib/jwt-debug';
 
 // Authentication Context Type
 export interface AuthContextType {
@@ -39,7 +40,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // Computed properties
   const isAuthenticated = !!user && tokenStorage.isAuthenticated();
-  const isAdmin = roles.some(r => r.name === 'ADMIN');
+  const isAdmin = roles.some(r => r.name?.toLowerCase() === 'admin' || r.name === 'ADMIN');
 
   // Initialize authentication state on mount
   useEffect(() => {
@@ -88,9 +89,23 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (response.success && response.data) {
         const { accessToken, refreshToken, user: userData, roles: userRoles } = response.data;
 
-        // Verify user has admin role
-        const hasAdminRole = userRoles.some((r: any) => r.name === 'ADMIN');
+        // Debug: Log the roles received from backend
+        console.log('🔐 Login successful - Roles received:', userRoles);
+        console.log('🔑 Access Token (first 50 chars):', accessToken?.substring(0, 50));
+
+        // Debug: Decode and inspect JWT token
+        const tokenPayload = debugJWTToken(accessToken);
+        if (tokenPayload && (!tokenPayload.roles && !tokenPayload.role)) {
+          console.warn('⚠️ WARNING: JWT token does NOT contain roles! Backend may not be able to authorize requests.');
+          console.warn('💡 The backend needs roles embedded in the JWT token for authorization.');
+        }
+
+        // Verify user has admin role (check both uppercase and lowercase)
+        const hasAdminRole = userRoles.some((r: any) =>
+          r.name?.toLowerCase() === 'admin' || r.name === 'ADMIN'
+        );
         if (!hasAdminRole) {
+          console.error('❌ No admin role found. Available roles:', userRoles.map((r: any) => r.name));
           throw new Error('Access denied. Admin privileges required.');
         }
 
