@@ -87,7 +87,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const response = await apiClient.post('/auth/sign-in', { email, password });
 
       if (response.success && response.data) {
-        const { accessToken, refreshToken, user: userData, roles: userRoles } = response.data;
+        const { accessToken, refreshToken, user: userData, roles: userRoles } = response.data as any;
 
         // Debug: Log the roles received from backend
         console.log('🔐 Login successful - Roles received:', userRoles);

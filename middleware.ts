@@ -18,11 +18,23 @@ const publicRoutes = [
   '/auth/register',
   '/auth/verify-otp',
   '/',
+  '/shop',
+  '/products',
+  '/wine',
+  '/wine-lounge',
+  '/spirits-and-beers',
+  '/mixers',
+  '/gifting',
+  '/tastings',
+  '/events',
+  '/exclusive-offers',
+  '/blog',
+  '/cart',
 ];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  
+
   // Skip middleware for static files and API routes
   if (
     pathname.startsWith('/_next') ||
@@ -33,23 +45,15 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Check if the route is protected
-  const isProtectedRoute = protectedRoutes.some(route => 
-    pathname.startsWith(route)
-  );
-  
-  const isAdminRoute = adminRoutes.some(route => 
-    pathname.startsWith(route)
-  );
-
-  const isPublicRoute = publicRoutes.some(route => 
+  // Check if the route is public FIRST
+  const isPublicRoute = publicRoutes.some(route =>
     pathname === route || pathname.startsWith(route)
   );
 
   // Get authentication cookies
   const authCookie = request.cookies.get('auth-token');
   const userCookie = request.cookies.get('user-data');
-  
+
   // Parse user data to check roles
   let userRoles: string[] = [];
   if (userCookie) {
@@ -64,6 +68,32 @@ export function middleware(request: NextRequest) {
 
   const isAuthenticated = !!authCookie;
   const isAdmin = userRoles.includes('ADMIN') || userRoles.includes('admin');
+
+  // Allow public routes without authentication
+  if (isPublicRoute) {
+    // Only redirect authenticated users if they're on auth pages
+    if (isAuthenticated && pathname.startsWith('/auth/')) {
+      // Don't redirect from verify-otp as it might be needed for 2FA
+      if (!pathname.startsWith('/auth/verify-otp')) {
+        // Redirect admins to admin dashboard, users to home
+        if (isAdmin) {
+          return NextResponse.redirect(new URL('/admin', request.url));
+        } else {
+          return NextResponse.redirect(new URL('/', request.url));
+        }
+      }
+    }
+    return NextResponse.next();
+  }
+
+  // Check if the route is protected
+  const isProtectedRoute = protectedRoutes.some(route =>
+    pathname.startsWith(route)
+  );
+
+  const isAdminRoute = adminRoutes.some(route =>
+    pathname.startsWith(route)
+  );
 
   // Handle protected routes
   if (isProtectedRoute && !isAuthenticated) {
@@ -81,25 +111,6 @@ export function middleware(request: NextRequest) {
       loginUrl.searchParams.set('error', 'insufficient_permissions');
     }
     return NextResponse.redirect(loginUrl);
-  }
-
-  // Redirect authenticated users away from auth pages
-  if (isAuthenticated && pathname.startsWith('/auth/')) {
-    // Don't redirect from verify-otp as it might be needed for 2FA
-    if (!pathname.startsWith('/auth/verify-otp')) {
-      return NextResponse.redirect(new URL('/admin', request.url));
-    }
-  }
-
-  // Redirect root to appropriate page
-  if (pathname === '/') {
-    if (isAuthenticated && isAdmin) {
-      return NextResponse.redirect(new URL('/admin', request.url));
-    } else if (isAuthenticated) {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
-    } else {
-      return NextResponse.redirect(new URL('/auth/login', request.url));
-    }
   }
 
   return NextResponse.next();

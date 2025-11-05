@@ -12,7 +12,6 @@ export default function AdminDashboard() {
 
   // Using mock data for now (backend endpoint returns 403)
   const stats = mockDashboardStats;
-  const error = null;
 
   return (
     <div className="p-6 space-y-6">
@@ -22,15 +21,6 @@ export default function AdminDashboard() {
           Welcome to your admin dashboard. Here's an overview of your business metrics.
         </p>
       </div>
-
-      {/* Show error if API fails */}
-      {error && (
-        <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-          <p className="text-yellow-800 dark:text-yellow-200 text-sm">
-            ⚠️ Unable to fetch live data. Showing cached data. {error.message}
-          </p>
-        </div>
-      )}
 
       {/* Statistics Cards */}
       <StatsCards data={stats} />

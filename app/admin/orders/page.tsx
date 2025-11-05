@@ -85,11 +85,9 @@ export default function OrdersPage() {
   }, []);
 
   const handleUpdateStatus = useCallback((orderId: number, status: Order['status']) => {
-    setOrders(prev => prev.map(order => 
-      order.id === orderId 
-        ? { ...order, status, updatedAt: new Date().toISOString() }
-        : order
-    ));
+    // TODO: Implement API call to update order status
+    console.log('Update order status:', orderId, status);
+    // Example: mutate({ orderId, status });
   }, []);
 
   const handleNewOrder = useCallback(() => {

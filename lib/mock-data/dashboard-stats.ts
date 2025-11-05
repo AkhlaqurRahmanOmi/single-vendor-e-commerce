@@ -123,9 +123,8 @@ export const mockHistoricalStats = [
  * Utility function to get random dashboard stats for testing
  */
 export function getRandomDashboardStats(): DashboardStats {
-  const variants = Object.values(mockDashboardStatsVariants);
-  const randomIndex = Math.floor(Math.random() * variants.length);
-  return variants[randomIndex];
+  // TODO: Add variants when needed
+  return mockDashboardStats;
 }
 
 /**

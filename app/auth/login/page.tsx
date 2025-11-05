@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { AuthCard } from "@/components/auth/auth-card"
 import { LoginForm } from "@/components/auth/login-form"
@@ -8,7 +8,7 @@ import { FormToggle } from "@/components/auth/form-toggle"
 import { useAuth } from "@/hooks/useAuth"
 import { type LoginFormData } from "@/lib/validations/auth"
 
-export default function LoginPage() {
+function LoginContent() {
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const router = useRouter()
@@ -19,11 +19,11 @@ export default function LoginPage() {
   useEffect(() => {
     const message = searchParams.get('message')
     const errorParam = searchParams.get('error')
-    
+
     if (message) {
       setSuccessMessage(message)
     }
-    
+
     if (errorParam === 'insufficient_permissions') {
       setError('Access denied. Admin privileges required to access this area.')
     }
@@ -67,5 +67,13 @@ export default function LoginPage() {
       )}
       <LoginForm onSubmit={handleLogin} isLoading={isLoading} />
     </AuthCard>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Loading...</div>}>
+      <LoginContent />
+    </Suspense>
   )
 }

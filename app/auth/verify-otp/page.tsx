@@ -1,12 +1,12 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { AuthCard } from "@/components/auth/auth-card"
 import { OtpForm, type OtpFormData } from "@/components/auth/otp-form"
 import { apiClient } from "@/lib/api-client"
 
-export default function VerifyOtpPage() {
+function VerifyOtpContent() {
   const [isLoading, setIsLoading] = useState(false)
   const [isResending, setIsResending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -162,13 +162,21 @@ export default function VerifyOtpPage() {
           }
         </div>
       )}
-      <OtpForm 
-        onSubmit={handleVerifyOtp} 
+      <OtpForm
+        onSubmit={handleVerifyOtp}
         onResend={handleResendOtp}
         isLoading={isLoading}
         isResending={isResending}
         email={email}
       />
     </AuthCard>
+  )
+}
+
+export default function VerifyOtpPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Loading...</div>}>
+      <VerifyOtpContent />
+    </Suspense>
   )
 }

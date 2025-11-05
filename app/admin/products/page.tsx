@@ -41,8 +41,7 @@ export default function ProductsPage() {
   const { data: apiResponse, error, isLoading } = useProducts({
     page: 1,
     limit: 100,
-    search: searchQuery,
-    inStock: filters.status === 'in-stock' ? true : undefined
+    search: searchQuery
   });
 
   // Use API data or fallback to mock data
@@ -97,10 +96,13 @@ export default function ProductsPage() {
   }, []);
 
   const handleSaveProduct = useCallback((product: Product) => {
+    // TODO: Implement API call to save product
     if (isNewProduct) {
-      setProducts(prev => [...prev, product]);
+      console.log('Create new product:', product);
+      // Example: createProduct(product);
     } else {
-      setProducts(prev => prev.map(p => p.id === product.id ? product : p));
+      console.log('Update product:', product);
+      // Example: updateProduct(product);
     }
     setIsEditModalOpen(false);
     setSelectedProduct(null);
@@ -109,7 +111,9 @@ export default function ProductsPage() {
 
   const handleDeleteProduct = useCallback((productId: number) => {
     if (window.confirm('Are you sure you want to delete this product?')) {
-      setProducts(prev => prev.filter(p => p.id !== productId));
+      // TODO: Implement API call to delete product
+      console.log('Delete product:', productId);
+      // Example: deleteProduct(productId);
       setIsViewModalOpen(false);
       setSelectedProduct(null);
     }
