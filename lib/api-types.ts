@@ -246,3 +246,149 @@ export interface DetailedApiError extends ApiError {
     path: string;
   };
 }
+
+// Product & Category Types
+export interface ProductImage {
+  id: number;
+  imageUrl: string;
+  altText: string;
+  position?: number;
+  isMain: boolean;
+  productId?: number;
+}
+
+export interface ProductVariant {
+  id: number;
+  productId?: number;
+  sku: string;
+  price: number;
+  compareAtPrice?: number;
+  currency?: string;
+  weight?: number;
+  barcode?: string;
+  inventoryQuantity: number;
+  isActive: boolean;
+  images?: ProductImage[];
+}
+
+export interface ProductOptionValue {
+  id: number;
+  value: string;
+}
+
+export interface ProductOption {
+  id: number;
+  name: string;
+  position: number;
+  productId?: number;
+  optionValues: ProductOptionValue[];
+}
+
+export interface Category {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string;
+  parentId?: number | null;
+  position?: number;
+  parent?: {
+    id: number;
+    name: string;
+  };
+  children?: Category[];
+}
+
+export interface ProductDetail {
+  id: number;
+  name: string;
+  description: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoSlug: string;
+  isActive: boolean;
+  images: ProductImage[];
+  variants: ProductVariant[];
+  productOptions?: ProductOption[];
+  categories: Category[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductListItem {
+  id: number;
+  name: string;
+  description: string;
+  seoSlug: string;
+  isActive: boolean;
+  images: ProductImage[];
+  variants: ProductVariant[];
+  categories: Category[];
+}
+
+export interface ProductFilters {
+  page?: number;
+  limit?: number;
+  search?: string;
+  categoryId?: number;
+  minPrice?: number;
+  maxPrice?: number;
+  isActive?: boolean;
+  sortBy?: 'name' | 'price' | 'createdAt';
+  sortOrder?: 'asc' | 'desc';
+}
+
+export interface ProductListResponse {
+  data: ProductListItem[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+  links?: {
+    first: string;
+    previous: string | null;
+    next: string | null;
+    last: string;
+  };
+}
+
+export interface CategoryListResponse {
+  categories: Category[];
+}
+
+export interface CreateProductData {
+  name: string;
+  description: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoSlug: string;
+  categoryIds?: number[];
+  isActive?: boolean;
+}
+
+export interface UpdateProductData {
+  name?: string;
+  description?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoSlug?: string;
+  categoryIds?: number[];
+  isActive?: boolean;
+}
+
+export interface CreateVariantData {
+  sku: string;
+  price: number;
+  compareAtPrice?: number;
+  inventoryQuantity: number;
+  isActive?: boolean;
+}
+
+export interface UpdateVariantData {
+  sku?: string;
+  price?: number;
+  compareAtPrice?: number;
+  inventoryQuantity?: number;
+  isActive?: boolean;
+}

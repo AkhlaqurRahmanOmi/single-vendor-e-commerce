@@ -1,18 +1,18 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Product } from '@/lib/types/admin';
-import { mockProducts } from '@/lib/mock-data/products-data';
+import { useProduct, useDeleteProduct, usePublishProduct, useUnpublishProduct } from '@/hooks/useProducts';
 import { formatCurrency, formatNumber, formatDate } from '@/lib/utils/admin-utils';
 import { getProductStatusColor, getStockStatusColor, getStockStatusText } from '@/lib/mock-data/products-data';
 import { Button } from '@/components/ui/button';
-import { 
-  ArrowLeft, 
-  Edit, 
-  Trash2, 
-  Package, 
-  Star, 
+import {
+  ArrowLeft,
+  Edit,
+  Trash2,
+  Package,
+  Star,
   TrendingUp,
   Calendar,
   Tag,
@@ -23,19 +23,61 @@ import {
 export default function ProductDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const [product, setProduct] = useState<Product | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const productId = parseInt(params.id as string);
 
-  useEffect(() => {
-    // Simulate API call
-    const productId = parseInt(params.id as string);
-    const foundProduct = mockProducts.find(p => p.id === productId);
-    
-    setTimeout(() => {
-      setProduct(foundProduct || null);
-      setIsLoading(false);
-    }, 500);
-  }, [params.id]);
+  // Fetch product from API
+  const { data: apiProduct, isLoading, error } = useProduct(productId);
+  const deleteMutation = useDeleteProduct();
+  const publishMutation = usePublishProduct();
+  const unpublishMutation = useUnpublishProduct();
+
+  // Convert API product to display format
+  const product: Product | null = useMemo(() => {
+    if (!apiProduct) return null;
+
+    return {
+      id: apiProduct.id,
+      name: apiProduct.name,
+      description: apiProduct.description,
+      price: apiProduct.variants?.[0]?.price || 0,
+      category: apiProduct.categories?.[0]?.name || 'Uncategorized',
+      brand: 'N/A', // Backend doesn't have brand field
+      sku: apiProduct.variants?.[0]?.sku || 'N/A',
+      stock: apiProduct.variants?.[0]?.inventoryQuantity || 0,
+      status: apiProduct.isActive ? 'active' : 'inactive',
+      images: apiProduct.images?.map((img) => img.imageUrl) || [],
+      createdAt: apiProduct.createdAt,
+      updatedAt: apiProduct.updatedAt,
+      totalSold: 0, // Not available from API
+      rating: 0, // Not available from API
+      reviewCount: 0, // Not available from API
+    };
+  }, [apiProduct]);
+
+  const handleDelete = async () => {
+    if (window.confirm('Are you sure you want to delete this product?')) {
+      try {
+        await deleteMutation.mutateAsync(productId);
+        router.push('/admin/products');
+      } catch (error) {
+        console.error('Failed to delete product:', error);
+        alert('Failed to delete product. Please try again.');
+      }
+    }
+  };
+
+  const handleTogglePublish = async () => {
+    try {
+      if (product?.status === 'active') {
+        await unpublishMutation.mutateAsync(productId);
+      } else {
+        await publishMutation.mutateAsync(productId);
+      }
+    } catch (error) {
+      console.error('Failed to toggle publish status:', error);
+      alert('Failed to update product status. Please try again.');
+    }
+  };
 
   if (isLoading) {
     return (
@@ -67,7 +109,7 @@ export default function ProductDetailPage() {
     );
   }
 
-  if (!product) {
+  if (error || (!isLoading && !product)) {
     return (
       <div className="space-y-6">
         <div className="flex items-center gap-4">
@@ -83,11 +125,15 @@ export default function ProductDetailPage() {
         <div className="bg-white rounded-lg shadow p-8 text-center">
           <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-gray-900 mb-2">Product not found</h3>
-          <p className="text-gray-600">The product you're looking for doesn't exist.</p>
+          <p className="text-gray-600">
+            {error ? 'Failed to load product. Please try again later.' : "The product you're looking for doesn't exist."}
+          </p>
         </div>
       </div>
     );
   }
+
+  if (!product) return null;
 
   return (
     <div className="space-y-6">
@@ -108,13 +154,26 @@ export default function ProductDetailPage() {
           </div>
         </div>
         <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            className="flex items-center gap-2"
+            onClick={handleTogglePublish}
+            disabled={publishMutation.isPending || unpublishMutation.isPending}
+          >
+            {product.status === 'active' ? 'Unpublish' : 'Publish'}
+          </Button>
           <Button variant="outline" className="flex items-center gap-2">
             <Edit className="h-4 w-4" />
             Edit
           </Button>
-          <Button variant="outline" className="flex items-center gap-2 text-red-600 hover:text-red-700">
+          <Button
+            variant="outline"
+            className="flex items-center gap-2 text-red-600 hover:text-red-700"
+            onClick={handleDelete}
+            disabled={deleteMutation.isPending}
+          >
             <Trash2 className="h-4 w-4" />
-            Delete
+            {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
           </Button>
         </div>
       </div>
@@ -254,13 +313,23 @@ export default function ProductDetailPage() {
                 <Edit className="h-4 w-4 mr-2" />
                 Edit Product
               </Button>
-              <Button className="w-full justify-start" variant="outline">
+              <Button
+                className="w-full justify-start"
+                variant="outline"
+                onClick={handleTogglePublish}
+                disabled={publishMutation.isPending || unpublishMutation.isPending}
+              >
                 <Package className="h-4 w-4 mr-2" />
-                Update Stock
+                {product.status === 'active' ? 'Unpublish Product' : 'Publish Product'}
               </Button>
-              <Button className="w-full justify-start text-red-600 hover:text-red-700" variant="outline">
+              <Button
+                className="w-full justify-start text-red-600 hover:text-red-700"
+                variant="outline"
+                onClick={handleDelete}
+                disabled={deleteMutation.isPending}
+              >
                 <Trash2 className="h-4 w-4 mr-2" />
-                Delete Product
+                {deleteMutation.isPending ? 'Deleting...' : 'Delete Product'}
               </Button>
             </div>
           </div>
