@@ -1,8 +1,11 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCart, useAddToCart } from "@/hooks/useCart";
 
 interface ProductInfoProps {
   product: {
+    id?: number;
     name: string;
     category: string;
     price: number;
@@ -11,6 +14,7 @@ interface ProductInfoProps {
     reviewCount: number;
     description: string;
     inStock: boolean;
+    variantId?: number;
     specifications?: {
       category?: string;
       body?: string;
@@ -23,12 +27,44 @@ interface ProductInfoProps {
 }
 
 export default function ProductInfo({ product }: ProductInfoProps) {
+  const router = useRouter();
   const [quantity, setQuantity] = useState(1);
+  const [isAdding, setIsAdding] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+
+  const { data: cart } = useCart();
+  const addToCartMutation = useAddToCart();
 
   const handleQuantityChange = (change: number) => {
     const newQuantity = quantity + change;
     if (newQuantity >= 1 && newQuantity <= 99) {
       setQuantity(newQuantity);
+    }
+  };
+
+  const handleAddToCart = async () => {
+    if (!cart || !product.variantId) {
+      // If no cart, redirect to login
+      router.push("/login");
+      return;
+    }
+
+    setIsAdding(true);
+    try {
+      await addToCartMutation.mutateAsync({
+        cartId: cart.id,
+        variantId: product.variantId,
+        quantity,
+      });
+
+      // Show success message
+      setShowSuccess(true);
+      setTimeout(() => setShowSuccess(false), 3000);
+    } catch (error) {
+      console.error("Failed to add to cart:", error);
+      alert("Failed to add item to cart. Please try again.");
+    } finally {
+      setIsAdding(false);
     }
   };
 
@@ -73,12 +109,20 @@ export default function ProductInfo({ product }: ProductInfoProps) {
 
       {/* Quantity and Add to Cart */}
       <div className="space-y-4">
+        {/* Success Message */}
+        {showSuccess && (
+          <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg">
+            Item added to cart successfully!
+          </div>
+        )}
+
         <div className="flex items-center gap-4">
           {/* Quantity Selector */}
           <div className="flex items-center border border-gray-300 rounded-lg">
             <button
               onClick={() => handleQuantityChange(-1)}
               className="px-4 py-2 hover:bg-gray-50 transition-colors"
+              disabled={isAdding}
             >
               -
             </button>
@@ -92,10 +136,12 @@ export default function ProductInfo({ product }: ProductInfoProps) {
               className="w-16 text-center border-x border-gray-300 py-2 focus:outline-none"
               min="1"
               max="99"
+              disabled={isAdding}
             />
             <button
               onClick={() => handleQuantityChange(1)}
               className="px-4 py-2 hover:bg-gray-50 transition-colors"
+              disabled={isAdding}
             >
               +
             </button>
@@ -103,14 +149,19 @@ export default function ProductInfo({ product }: ProductInfoProps) {
 
           {/* Add to Cart Button */}
           <button
+            onClick={handleAddToCart}
             className={`flex-1 py-3 px-8 rounded-lg font-semibold text-white transition-colors ${
-              product.inStock
+              product.inStock && !isAdding
                 ? "bg-shop-primary hover:opacity-90"
                 : "bg-gray-400 cursor-not-allowed"
             }`}
-            disabled={!product.inStock}
+            disabled={!product.inStock || isAdding}
           >
-            {product.inStock ? "Add to Cart" : "Out of Stock"}
+            {isAdding
+              ? "Adding..."
+              : product.inStock
+              ? "Add to Cart"
+              : "Out of Stock"}
           </button>
         </div>
       </div>

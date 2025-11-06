@@ -40,17 +40,17 @@ const ProductCard = ({ product }: { product: Product }) => {
                 <p className="text-center text-sm text-gray-500">{product.category}</p>
                 <div className="flex items-center justify-center gap-1 mt-3.5 mb-1.5">
                     <div className="flex items-center justify-center gap-1=0.5">
-                    <RatingStar size="sm" />
-                    <RatingStar size="sm" />
-                    <RatingStar size="sm" />
-                    <RatingStar size="sm" />
-                    <RatingStar size="sm" />
+                    {Array.from({ length: 5 }).map((_, i) => {
+                        const diff = product.rating - i;
+                        const variant = diff >= 1 ? 'filled' : diff >= 0.5 ? 'half' : 'empty';
+                        return <RatingStar key={i} size="sm" variant={variant as any} />;
+                    })}
                     </div>
-                    <span className="text-sm text-gray-500">{product.rating}</span>
+                    <span className="text-sm text-gray-500">{product.rating.toFixed(1)}</span>
                 </div>
                 <div className="text-center text-base font-bold text-shop-primary flex gap-1 items-center justify-center">
                     {product.currencySymbol}
-                    <span>{product.price}</span>
+                    <span>{product.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
             </div>
             </div>

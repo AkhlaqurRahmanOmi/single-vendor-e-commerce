@@ -1,18 +1,25 @@
 "use client";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 
 interface PaginationProps {
   currentPage: number;
   totalPages: number;
-  onPageChange?: (page: number) => void;
 }
 
 export default function Pagination({
   currentPage,
   totalPages,
-  onPageChange,
 }: PaginationProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
+
+  const handlePageChange = (page: number) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('page', page.toString());
+    router.push(`/shop?${params.toString()}`);
+  };
 
   // Show max 5 page numbers
   const getVisiblePages = () => {
@@ -43,7 +50,7 @@ export default function Pagination({
     <div className="flex items-center justify-center gap-2 mt-12">
       {/* Previous Button */}
       <button
-        onClick={() => currentPage > 1 && onPageChange?.(currentPage - 1)}
+        onClick={() => currentPage > 1 && handlePageChange(currentPage - 1)}
         disabled={currentPage === 1}
         className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         aria-label="Previous page"
@@ -70,7 +77,7 @@ export default function Pagination({
         return (
           <button
             key={pageNumber}
-            onClick={() => onPageChange?.(pageNumber)}
+            onClick={() => handlePageChange(pageNumber)}
             className={`min-w-[40px] h-[40px] rounded-lg font-medium transition-colors ${
               isActive
                 ? "bg-shop-primary text-white"
@@ -85,7 +92,7 @@ export default function Pagination({
       {/* Next Button */}
       <button
         onClick={() =>
-          currentPage < totalPages && onPageChange?.(currentPage + 1)
+          currentPage < totalPages && handlePageChange(currentPage + 1)
         }
         disabled={currentPage === totalPages}
         className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"

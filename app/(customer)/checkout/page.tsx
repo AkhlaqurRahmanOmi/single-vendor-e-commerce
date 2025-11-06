@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRightIcon, ChevronLeftIcon } from "@heroicons/react/24/outline";
@@ -10,31 +10,41 @@ import PaymentMethodSelection, {
   PaymentMethod,
 } from "@/components/shop/sections/checkout/PaymentMethodSelection";
 import CheckoutCartSummary from "@/components/shop/sections/checkout/CheckoutCartSummary";
+import { useCart, useCartSummary } from "@/hooks/useCart";
+import { useCreateOrder } from "@/hooks/useOrders";
 
 export default function CheckoutPage() {
   const router = useRouter();
+  const { data: cart, isLoading: cartLoading, error: cartError } = useCart();
+  const [shippingAmount] = useState(0); // Free shipping
+  const [discount] = useState(0); // No discount for now
+  const [taxRate] = useState(0.16); // 16% VAT for Kenya
 
-  // Sample cart data - in production, this would come from cart context/state
-  const cartItems = [
-    {
-      id: "1",
-      name: "Stimson Estate Cellars Cabernet Sauvignon",
-      category: "Red Wine",
-      image: "/images/red-wine.png",
-      price: 1999.0,
-      quantity: 1,
+  // Get cart summary
+  const { data: cartSummary } = useCartSummary(cart?.id || null, {
+    discount,
+    taxRate,
+    shippingAmount,
+  });
+
+  const createOrderMutation = useCreateOrder();
+
+  // Transform cart items to checkout format
+  const cartItems = useMemo(() => {
+    if (!cart?.items) return [];
+
+    return cart.items.map((item) => ({
+      id: item.id.toString(),
+      name: item.variant.product.name,
+      category: "Product",
+      image:
+        item.variant.product.images?.[0]?.imageUrl ||
+        "/images/placeholder-product.png",
+      price: item.variant.price,
+      quantity: item.quantity,
       currency: "KShs",
-    },
-    {
-      id: "2",
-      name: "Canon 13 Pinot Noir",
-      category: "Red Wine",
-      image: "/images/red-wine.png",
-      price: 4089.0,
-      quantity: 1,
-      currency: "KShs",
-    },
-  ];
+    }));
+  }, [cart?.items]);
 
   const [billingData, setBillingData] = useState<BillingShippingData>({
     email: "",
@@ -58,12 +68,40 @@ export default function CheckoutPage() {
   >({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const subtotal = cartItems.reduce(
-    (total, item) => total + item.price * item.quantity,
-    0
-  );
-  const discount = 0;
-  const shippingCharge = "Free Shipping";
+  // Show loading state
+  if (cartLoading) {
+    return (
+      <div className="bg-[#FCF9F4] min-h-screen">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center py-12">
+            <p className="text-gray-600 text-lg">Loading checkout...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error if cart fails to load
+  if (cartError || !cart) {
+    return (
+      <div className="bg-[#FCF9F4] min-h-screen">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center py-12">
+            <p className="text-red-600 text-lg">Failed to load cart</p>
+            <Link href="/cart" className="text-shop-primary hover:underline mt-4 inline-block">
+              Return to cart
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Redirect if cart is empty
+  if (cartItems.length === 0) {
+    router.push("/cart");
+    return null;
+  }
 
   const validateForm = (): boolean => {
     const newErrors: Partial<Record<keyof BillingShippingData, string>> = {};
@@ -123,30 +161,66 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (!cart) {
+      alert("Cart not found. Please try again.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-
-      // In production, send order data to backend
+      // Prepare order data
       const orderData = {
-        billing: billingData,
-        payment: paymentMethod,
-        items: cartItems,
-        notes: orderNotes,
-        subtotal,
-        discount,
-        shippingCharge,
+        userId: cart.userId,
+        items: cart.items.map((item) => ({
+          variantId: item.variantId,
+          quantity: item.quantity,
+        })),
+        // Note: Backend expects addressIds, but we're sending inline addresses
+        // This may need adjustment based on backend implementation
+        billingAddress: {
+          firstName: billingData.firstName,
+          lastName: billingData.lastName,
+          email: billingData.email,
+          phone: billingData.phone,
+          street: billingData.houseNumber,
+          apartment: billingData.apartment,
+          city: billingData.townCity,
+          state: billingData.stateTerritory,
+          zip: billingData.postcode,
+          country: billingData.country,
+        },
+        shippingAddress: {
+          firstName: billingData.firstName,
+          lastName: billingData.lastName,
+          email: billingData.email,
+          phone: billingData.phone,
+          street: billingData.houseNumber,
+          apartment: billingData.apartment,
+          city: billingData.townCity,
+          state: billingData.stateTerritory,
+          zip: billingData.postcode,
+          country: billingData.country,
+        },
+        paymentMethod,
+        orderNotes,
       };
 
-      console.log("Order placed:", orderData);
+      // Create order via API
+      const response = await createOrderMutation.mutateAsync(orderData);
 
-      // Redirect to order confirmation page
-      router.push("/order-confirmation?orderId=12345");
-    } catch (error) {
+      if (response?.orderId) {
+        // Redirect to order confirmation page
+        router.push(`/order-confirmation?orderId=${response.orderId}`);
+      } else {
+        throw new Error("Order creation failed");
+      }
+    } catch (error: any) {
       console.error("Order failed:", error);
-      alert("Failed to place order. Please try again.");
+      alert(
+        error?.response?.data?.error?.message ||
+          "Failed to place order. Please try again."
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -242,9 +316,9 @@ export default function CheckoutPage() {
           <div className="lg:col-span-1">
             <CheckoutCartSummary
               items={cartItems}
-              subtotal={subtotal}
-              discount={discount}
-              shippingCharge={shippingCharge}
+              subtotal={cartSummary?.subtotal || 0}
+              discount={cartSummary?.discount || 0}
+              shippingCharge={shippingAmount === 0 ? "Free Shipping" : shippingAmount}
               currency="KShs"
               orderNotes={orderNotes}
               onOrderNotesChange={setOrderNotes}

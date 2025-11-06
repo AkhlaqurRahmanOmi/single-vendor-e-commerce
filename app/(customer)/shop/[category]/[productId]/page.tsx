@@ -4,167 +4,138 @@ import ProductDescription from "@/components/shop/sections/product-details/Produ
 import CustomerReviews from "@/components/shop/sections/product-details/CustomerReviews";
 import RelatedProducts from "@/components/shop/sections/product-details/RelatedProducts";
 import BrowsingHistory from "@/components/shop/sections/shop/BrowsingHistory";
+import { notFound } from "next/navigation";
 
-// This would typically come from your API or database
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+
+// Fetch product reviews and statistics
+async function getReviewsData(productId: string) {
+  try {
+    const [reviewsRes, statsRes] = await Promise.all([
+      fetch(`${API_BASE_URL}/reviews/products/${productId}?page=1&limit=10`, {
+        cache: 'no-store',
+      }),
+      fetch(`${API_BASE_URL}/reviews/products/${productId}/statistics`, {
+        cache: 'no-store',
+      }),
+    ]);
+
+    const reviewsData = reviewsRes.ok ? await reviewsRes.json() : { data: [] };
+    const statsData = statsRes.ok ? await statsRes.json() : null;
+
+    return {
+      reviews: reviewsData.data || [],
+      statistics: statsData?.data || null,
+    };
+  } catch (error) {
+    console.error('Failed to fetch reviews:', error);
+    return {
+      reviews: [],
+      statistics: null,
+    };
+  }
+}
+
+// Fetch product data from API
 async function getProductData(productId: string) {
-  // Mock data for now - replace with actual API call
-  return {
-    id: productId,
-    name: "Stimson Estate Cellars Cabernet Sauvignon",
-    category: "Red Wine",
-    price: 1999.0,
-    currency: "KShs",
-    rating: 4.5,
-    reviewCount: 208,
-    description:
-      "This timeless Cabernet Sauvignon is fruit-driven and fresh with a hint of earthiness. Delicious on its own but great with your meal. Pairs perfectly with burgers and steaks. Cabernet pairs well with red meat. Enjoy this Cabernet cool straight from a grilled protein menu.",
-    inStock: true,
-    images: ["/images/red-wine.png"],
-    specifications: {
-      category: "Dry Red Wine",
-      body: "Full Body",
-      aroma: "Berry, Eucalyptus, Oak, Toasty Oak, Caramel Note",
-      alcohol: "13.5%",
-      region: "Washington State",
-      drinkRating: "9 out of 11",
-    },
-  };
+  try {
+    const response = await fetch(`${API_BASE_URL}/catalog/products/${productId}`, {
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        return null;
+      }
+      throw new Error(`API error: ${response.status}`);
+    }
+
+    const json = await response.json();
+    const product = json?.data ?? json; // Support both wrapped and direct responses
+
+    return {
+      id: product.id,
+      name: product.name,
+      category: product.categories?.[0]?.name || 'Uncategorized',
+      categoryId: product.categories?.[0]?.id,
+      price: product.variants?.[0]?.price || 0,
+      currency: 'KShs',
+      rating: 4.5, // TODO: Connect to reviews API
+      reviewCount: 0, // TODO: Connect to reviews API
+      description: product.description,
+      inStock: (product.variants?.[0]?.inventoryQuantity || 0) > 0,
+      stockQuantity: product.variants?.[0]?.inventoryQuantity || 0,
+      variantId: product.variants?.[0]?.id,
+      images: product.images?.map((img: any) => img.imageUrl) || ['/images/placeholder-product.png'],
+      sku: product.variants?.[0]?.sku || '',
+      specifications: {
+        category: product.categories?.[0]?.name || 'N/A',
+        body: 'N/A', // Not in API
+        aroma: 'N/A', // Not in API
+        alcohol: 'N/A', // Not in API
+        region: 'N/A', // Not in API
+        drinkRating: 'N/A', // Not in API
+      },
+    };
+  } catch (error) {
+    console.error('Failed to fetch product:', error);
+    return null;
+  }
 }
 
-async function getRelatedProducts() {
-  // Mock data - replace with actual API call
+// Fetch related products from same category
+async function getRelatedProducts(categoryId?: number, currentProductId?: number) {
+  if (!categoryId) return [];
+
+  try {
+    const queryParams = new URLSearchParams({
+      categoryId: categoryId.toString(),
+      limit: '5',
+      isActive: 'true',
+    });
+
+    const response = await fetch(`${API_BASE_URL}/catalog/products?${queryParams.toString()}`, {
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const products = data.data || [];
+
+    // Filter out current product and transform
+    return products
+      .filter((p: any) => p.id !== currentProductId)
+      .slice(0, 5)
+      .map((product: any) => ({
+        id: product.id.toString(),
+        name: product.name,
+        image: product.images?.[0]?.imageUrl || '/images/placeholder-product.png',
+        category: product.categories?.[0]?.name || 'Uncategorized',
+        price: product.variants?.[0]?.price || 0,
+        currency: 'KShs',
+        rating: 4.5, // TODO: Connect to reviews API
+        reviewCount: 0, // TODO: Connect to reviews API
+      }));
+  } catch (error) {
+    console.error('Failed to fetch related products:', error);
+    return [];
+  }
+}
+
+
+// Description sections - can be static or from CMS later
+async function getDescriptionSections(productName: string, category: string) {
   return [
     {
-      id: "1",
-      name: "Stimson Estate Cellars Cabernet Sauvignon",
-      image: "/images/red-wine.png",
-      category: "Red Wine",
-      price: 1999.0,
-      currency: "KShs",
-      rating: 4.5,
-      reviewCount: 208,
+      title: "Product Information",
+      content: `${productName} is a quality product carefully selected for our customers. We ensure the best quality and authentic products are delivered to you.`,
     },
     {
-      id: "2",
-      name: "Canon 13 Pinot Noir",
-      image: "/images/red-wine.png",
-      category: "Red Wine",
-      price: 4088.0,
-      currency: "KShs",
-      rating: 4.0,
-      reviewCount: 150,
-    },
-    {
-      id: "3",
-      name: "Stimson Estate Cellars Cabernet Sauvignon",
-      image: "/images/red-wine.png",
-      category: "Cabernet Sauvignon",
-      price: 1299.0,
-      currency: "KShs",
-      rating: 4.5,
-      reviewCount: 180,
-    },
-    {
-      id: "4",
-      name: "Canon 13 Pinot Noir",
-      image: "/images/red-wine.png",
-      category: "Pinot Noir",
-      price: 1689.0,
-      currency: "KShs",
-      rating: 4.2,
-      reviewCount: 120,
-    },
-    {
-      id: "5",
-      name: "Stimson Estate Cellars Cabernet Sauvignon",
-      image: "/images/red-wine.png",
-      category: "Cabernet Sauvignon",
-      price: 895.0,
-      currency: "KShs",
-      rating: 4.3,
-      reviewCount: 95,
-    },
-  ];
-}
-
-async function getReviews() {
-  // Mock data - replace with actual API call
-  return {
-    averageRating: 4.5,
-    totalReviews: 208,
-    ratingBreakdown: {
-      5: 140,
-      4: 50,
-      3: 10,
-      2: 5,
-      1: 3,
-    },
-    reviews: [
-      {
-        id: "1",
-        userName: "James Towell",
-        rating: 5,
-        date: "3 days ago",
-        comment:
-          "I'm not really a hardcore wine expert but this one is really good. They say it's fruit-forward and definitely very rich. I could tell that's what one of the description said when I had my first sip. Smooth and balanced, and excellent value.",
-        verified: true,
-      },
-      {
-        id: "2",
-        userName: "Anita K. Oramo",
-        rating: 5,
-        date: "5 days ago",
-        comment:
-          "Truly Exceptional Wine! I love this Wine and was thrilled to find it here online and have it arrive so fast. The bottle, the fragrance - everything looks perfect! And just purchased it. The best of them all. Absolutely amazing. The best around in my opinion of them all items.",
-        verified: true,
-      },
-      {
-        id: "3",
-        userName: "Brian G. Mondale",
-        rating: 4,
-        date: "1 week ago",
-        comment:
-          "It's a very good wine I like the price. Though I was still looking for something a bit stronger in flavor and a bit more complex, still it was a bargain considering it's one of the better Cabernets around the price point. Let me know you're getting excellent content and some well-made wine when you get it.",
-        verified: true,
-      },
-      {
-        id: "4",
-        userName: "John K. Adamu",
-        rating: 5,
-        date: "1 week ago",
-        comment:
-          "An absolutely favorite Pinot Grigio weekend drink. My dad always buys a second or sixth bottle when he finds it, then he's always drinking dry drinks and I am always getting frustrated and I haven't really been trying anything too heavy dry. But when we'll have some amazing dry drinks ready to try, our friends enjoy it. It's a must-have.",
-        verified: false,
-      },
-      {
-        id: "5",
-        userName: "Peter K. Wantuchi",
-        rating: 5,
-        date: "2 weeks ago",
-        comment:
-          "Excellent bottle it was offered with an extremely consistent to me then measure price range there was any way. By the measure I may also save some money on the selection of them for enjoying a lot better dinner of them the price was a win...",
-        verified: true,
-      },
-    ],
-  };
-}
-
-async function getDescriptionSections() {
-  return [
-    {
-      title: "Cabernet Sauvignon Grape Variety",
-      content:
-        "Cabernet Sauvignon is one of the world's most widely recognized red wine grape varieties. It is grown in nearly every major wine producing country among a diverse spectrum of climates from Canada's Okanagan Valley to Lebanon's Beqaa Valley. Cabernet Sauvignon became internationally recognized through its prominence in Bordeaux wines where it is often blended with Merlot and Cabernet Franc. From France and Spain, the grape spread across Europe and to the New World where it found new homes in places like California's Santa Cruz Mountains, Paso Robles, Napa Valley, New Zealand's Hawke's Bay, Australia's Margaret River and Coonawarra regions, and Chile's Maipo Valley and Colchagua.",
-    },
-    {
-      title: "Stimson Estate Cellars",
-      content:
-        "Stimson Estate Wines comes from one of the Favorite grapes. Stimson Estate Vineyards is a Washington State vineyard family that started their wine grapes since their ancestors established the original place in part of Washington. The Stimsons were focused on really good value which becomes our amazing grapes and estate wines really stand out. The people running these things are outstanding.",
-    },
-    {
-      title: "Washington State",
-      content:
-        "Washington State is the second largest wine-producing state in the US. The area's temperatures stay relatively nice and stable for growing the best grapes in wine.",
+      title: "Category Details",
+      content: `This product belongs to our ${category} category, known for its exceptional quality and customer satisfaction.`,
     },
     {
       title: "Buy Wine Wholesale in Kenya",
@@ -174,15 +145,32 @@ async function getDescriptionSections() {
   ];
 }
 
-export default async function ProductDetailPage({
-  params,
-}: {
-  params: { productId: string; category: string };
+export default async function ProductDetailPage(props: {
+  params: Promise<{ productId: string; category: string }>;
 }) {
+  // Await params (Next.js 15+ requirement)
+  const params = await props.params;
+
   const product = await getProductData(params.productId);
-  const relatedProducts = await getRelatedProducts();
-  const reviewsData = await getReviews();
-  const descriptionSections = await getDescriptionSections();
+
+  // If product not found, show 404
+  if (!product) {
+    notFound();
+  }
+
+  const relatedProducts = await getRelatedProducts(
+    product.categoryId,
+    product.id
+  );
+  const reviewsData = await getReviewsData(params.productId);
+  const descriptionSections = await getDescriptionSections(product.name, product.category);
+
+  // Update product with real review data
+  const productWithReviews = {
+    ...product,
+    rating: reviewsData.statistics?.averageRating || 0,
+    reviewCount: reviewsData.statistics?.totalReviews || 0,
+  };
 
   return (
     <div className="bg-gray-50">
@@ -198,14 +186,14 @@ export default async function ProductDetailPage({
           </a>
           <span>/</span>
           <a
-            href={`/shop/${params.category}`}
+            href={`/shop?category=${params.category}`}
             className="hover:text-shop-primary"
           >
-            {params.category}
+            {product.category}
           </a>
           <span>/</span>
           <span className="text-gray-900">
-            {product.name.split(" ").slice(0, 3).join(" ")}...
+            {(product.name || '').length > 40 ? (product.name || '').substring(0, 40) + '...' : (product.name || 'Product')}
           </span>
         </nav>
 
@@ -219,7 +207,7 @@ export default async function ProductDetailPage({
             />
 
             {/* Right: Product Info */}
-            <ProductInfo product={product} />
+            <ProductInfo product={productWithReviews} />
           </div>
         </div>
 
@@ -229,23 +217,38 @@ export default async function ProductDetailPage({
         </div>
 
         {/* Related Products */}
-        <RelatedProducts title="Related Products" products={relatedProducts} />
+        {relatedProducts.length > 0 && (
+          <RelatedProducts title="Related Products" products={relatedProducts} />
+        )}
 
         {/* Customer Reviews */}
-        <div className="bg-white rounded-lg shadow-sm p-8 my-8">
-          <CustomerReviews
-            averageRating={reviewsData.averageRating}
-            totalReviews={reviewsData.totalReviews}
-            reviews={reviewsData.reviews}
-            ratingBreakdown={reviewsData.ratingBreakdown}
-          />
-        </div>
-
-        {/* Top Rated Products */}
-        <RelatedProducts
-          title="Top Rated Products"
-          products={relatedProducts}
-        />
+        {(reviewsData.reviews.length > 0 || reviewsData.statistics) && (
+          <div className="bg-white rounded-lg shadow-sm p-8 my-8">
+            <CustomerReviews
+              averageRating={reviewsData.statistics?.averageRating || 0}
+              totalReviews={reviewsData.statistics?.totalReviews || 0}
+              reviews={reviewsData.reviews.map((review: any) => ({
+                id: review.id.toString(),
+                userName: review.userName,
+                rating: review.rating,
+                date: new Date(review.createdAt).toLocaleDateString('en-US', {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                }),
+                comment: review.comment,
+                verified: review.verified,
+              }))}
+              ratingBreakdown={reviewsData.statistics?.ratingDistribution || {
+                5: 0,
+                4: 0,
+                3: 0,
+                2: 0,
+                1: 0,
+              }}
+            />
+          </div>
+        )}
 
         {/* Browsing History */}
         <div className="my-8">

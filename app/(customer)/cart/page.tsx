@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import CartItemsTable, {
   CartItem,
 } from "@/components/shop/sections/cart/CartItemsTable";
@@ -9,129 +10,124 @@ import EstimateShipping from "@/components/shop/sections/cart/EstimateShipping";
 import RelatedProducts from "@/components/shop/sections/product-details/RelatedProducts";
 import BrowsingHistory from "@/components/shop/sections/shop/BrowsingHistory";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
+import {
+  useCart,
+  useCartSummary,
+  useUpdateCartItem,
+  useRemoveCartItem,
+} from "@/hooks/useCart";
 
 export default function CartPage() {
-  // Sample cart data - in production, this would come from a cart context/state
-  const [cartItems, setCartItems] = useState<CartItem[]>([
-    {
-      id: "1",
-      name: "Stimson Estate Cellars Cabernet Sauvignon",
-      category: "Red Wine",
-      image: "/images/red-wine.png",
-      price: 1999.0,
-      quantity: 1,
-      currency: "KShs",
-    },
-    {
-      id: "2",
-      name: "Canon 13 Pinot Noir",
-      category: "Red Wine",
-      image: "/images/red-wine.png",
-      price: 4089.0,
-      quantity: 1,
-      currency: "KShs",
-    },
-  ]);
-
+  const router = useRouter();
+  const { data: cart, isLoading, error } = useCart();
+  const [shippingAmount, setShippingAmount] = useState(0);
   const [discount, setDiscount] = useState(0);
-  const [shippingCharge, setShippingCharge] = useState<number | string>(
-    "Free Shipping"
-  );
+  const [taxRate] = useState(0.16); // 16% VAT for Kenya
 
-  // Sample top rated products
-  const topRatedProducts = [
-    {
-      id: "1",
-      name: "Stimson Estate Cellars Cabernet Sauvignon",
-      image: "/images/red-wine.png",
-      category: "Red Wine",
-      price: 1299.0,
-      currency: "KShs",
-      rating: 4.5,
-      reviewCount: 208,
-    },
-    {
-      id: "2",
-      name: "Canon 13 Pinot Noir",
-      image: "/images/red-wine.png",
-      category: "Red Wine",
-      price: 4089.0,
-      currency: "KShs",
-      rating: 4.0,
-      reviewCount: 150,
-    },
-    {
-      id: "3",
-      name: "Stimson Estate Cellars Cabernet Sauvignon",
-      image: "/images/red-wine.png",
-      category: "Cabernet Sauvignon",
-      price: 1299.0,
-      currency: "KShs",
-      rating: 4.5,
-      reviewCount: 180,
-    },
-    {
-      id: "4",
-      name: "Canon 13 Pinot Noir",
-      image: "/images/red-wine.png",
-      category: "Pinot Noir",
-      price: 4089.0,
-      currency: "KShs",
-      rating: 4.2,
-      reviewCount: 120,
-    },
-    {
-      id: "5",
-      name: "Stimson Estate Cellars Cabernet Sauvignon",
-      image: "/images/red-wine.png",
-      category: "Cabernet Sauvignon",
-      price: 1999.0,
-      currency: "KShs",
-      rating: 4.3,
-      reviewCount: 95,
-    },
-  ];
+  // Get cart summary with discount, tax, and shipping
+  const { data: cartSummary } = useCartSummary(cart?.id || null, {
+    discount,
+    taxRate,
+    shippingAmount,
+  });
 
-  const handleUpdateQuantity = (itemId: string, quantity: number) => {
-    setCartItems((prev) =>
-      prev.map((item) =>
-        item.id === itemId ? { ...item, quantity } : item
-      )
-    );
+  const updateItemMutation = useUpdateCartItem();
+  const removeItemMutation = useRemoveCartItem();
+
+  // Transform API cart items to CartItem format for the component
+  const cartItems: CartItem[] = useMemo(() => {
+    if (!cart?.items) return [];
+
+    return cart.items.map((item) => ({
+      id: item.id.toString(),
+      name: item.variant.product.name,
+      category: "Product", // TODO: Add category to API response
+      image:
+        item.variant.product.images?.[0]?.imageUrl ||
+        "/images/placeholder-product.png",
+      price: item.variant.price,
+      quantity: item.quantity,
+      currency: "KShs",
+    }));
+  }, [cart?.items]);
+
+  const handleUpdateQuantity = async (itemId: string, quantity: number) => {
+    if (!cart) return;
+
+    try {
+      await updateItemMutation.mutateAsync({
+        cartId: cart.id,
+        itemId: parseInt(itemId),
+        quantity,
+      });
+    } catch (error) {
+      console.error("Failed to update cart item:", error);
+    }
   };
 
-  const handleRemoveItem = (itemId: string) => {
-    setCartItems((prev) => prev.filter((item) => item.id !== itemId));
+  const handleRemoveItem = async (itemId: string) => {
+    if (!cart) return;
+
+    try {
+      await removeItemMutation.mutateAsync({
+        cartId: cart.id,
+        itemId: parseInt(itemId),
+      });
+    } catch (error) {
+      console.error("Failed to remove cart item:", error);
+    }
   };
 
   const handleApplyDiscount = (code: string) => {
-    // Simulate discount application
+    // TODO: Validate discount code with backend API
     console.log("Applying discount code:", code);
-    // In production, validate the code with backend
+    // For now, simulate 10% discount
     if (code.toLowerCase() === "save10") {
-      setDiscount(calculateSubtotal() * 0.1); // 10% discount
+      const subtotal = cartSummary?.subtotal || 0;
+      setDiscount(subtotal * 0.1);
     }
   };
 
   const handleShippingOptionChange = (optionId: string) => {
     if (optionId === "free-delivery") {
-      setShippingCharge("Free Shipping");
+      setShippingAmount(0);
     } else if (optionId === "flat-rate") {
-      setShippingCharge(300);
+      setShippingAmount(300);
     }
   };
 
   const handleCheckout = () => {
-    // Navigate to checkout page
-    window.location.href = "/checkout";
+    router.push("/checkout");
   };
 
-  const calculateSubtotal = () => {
-    return cartItems.reduce(
-      (total, item) => total + item.price * item.quantity,
-      0
+  // Show loading state
+  if (isLoading) {
+    return (
+      <div className="bg-[#FCF9F4] min-h-screen">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center py-12">
+            <p className="text-gray-600 text-lg">Loading cart...</p>
+          </div>
+        </div>
+      </div>
     );
-  };
+  }
+
+  // Show error state
+  if (error) {
+    return (
+      <div className="bg-[#FCF9F4] min-h-screen">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center py-12">
+            <p className="text-red-600 text-lg">Failed to load cart</p>
+            <p className="text-gray-500 text-sm mt-2">
+              Please make sure you are logged in
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-[#FCF9F4] min-h-screen">
@@ -161,30 +157,28 @@ export default function CartPage() {
             />
 
             {/* Estimate Shipping */}
-            <EstimateShipping
-              onShippingOptionChange={handleShippingOptionChange}
-            />
+            {cartItems.length > 0 && (
+              <EstimateShipping
+                onShippingOptionChange={handleShippingOptionChange}
+              />
+            )}
           </div>
 
           {/* Right: Cart Summary */}
-          <div className="lg:col-span-1">
-            <CartSummary
-              subtotal={calculateSubtotal()}
-              discount={discount}
-              shippingCharge={shippingCharge}
-              currency="KShs"
-              onApplyDiscount={handleApplyDiscount}
-              onCheckout={handleCheckout}
-            />
-          </div>
-        </div>
-
-        {/* Top Rated Products */}
-        <div className="mb-12">
-          <RelatedProducts
-            title="Top Rated Products"
-            products={topRatedProducts}
-          />
+          {cartItems.length > 0 && (
+            <div className="lg:col-span-1">
+              <CartSummary
+                subtotal={cartSummary?.subtotal || 0}
+                discount={cartSummary?.discount || 0}
+                shippingCharge={
+                  shippingAmount === 0 ? "Free Shipping" : shippingAmount
+                }
+                currency="KShs"
+                onApplyDiscount={handleApplyDiscount}
+                onCheckout={handleCheckout}
+              />
+            </div>
+          )}
         </div>
 
         {/* Browsing History */}

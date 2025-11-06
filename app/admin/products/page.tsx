@@ -10,6 +10,7 @@ import ProductFilters from '@/components/admin/products/product-filters';
 import ProductsTable from '@/components/admin/products/products-table';
 import ProductViewModal from '@/components/admin/products/product-view-modal';
 import ProductEditModal from '@/components/admin/products/product-edit-modal';
+import ProductCreateModal from '@/components/admin/products/product-create-modal';
 import { Button } from '@/components/ui/button';
 import { Plus, Download, Upload, AlertCircle, Package } from 'lucide-react';
 
@@ -27,7 +28,7 @@ export default function ProductsPage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [isNewProduct, setIsNewProduct] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   // Fetch categories from API
   const { data: categories = [], isLoading: categoriesLoading } = useCategories();
@@ -147,86 +148,42 @@ export default function ProductsPage() {
   }, []);
 
   const handleAddProduct = useCallback(() => {
-    setSelectedProduct(null);
-    setIsNewProduct(true);
-    setIsEditModalOpen(true);
+    setIsCreateModalOpen(true);
   }, []);
 
   const handleEditProduct = useCallback((product: Product) => {
     setSelectedProduct(product);
-    setIsNewProduct(false);
     setIsEditModalOpen(true);
     setIsViewModalOpen(false);
   }, []);
 
-  const handleSaveProduct = useCallback(async (payload: any) => {
+  const handleCreateProduct = useCallback(async (completeProductData: any) => {
     try {
-      if (isNewProduct) {
-        // If modal already provided a complete payload, use it directly
-        if (payload && payload.product && (payload.variants || payload.options || payload.images)) {
-          await createMutation.mutateAsync(payload);
-        } else {
-          // Fallback: build a minimal complete payload from basic product data
-          const product = payload as Product;
-          const seoSlug = (product?.name || '')
-            .toLowerCase()
-            .replace(/\s+/g, '-')
-            .replace(/[^a-z0-9-]/g, '') || 'untitled-product';
+      await createMutation.mutateAsync(completeProductData);
+      console.log('Product created successfully');
+      setIsCreateModalOpen(false);
+    } catch (error) {
+      console.error('Failed to create product:', error);
+      alert('Failed to create product. Please try again.');
+    }
+  }, [createMutation]);
 
-          const completeProductData = {
-            product: {
-              name: (product?.name || '').trim(),
-              description: (product?.description || '').trim(),
-              seoTitle: (product?.name || '').trim(),
-              seoDescription: (product?.description || '').trim(),
-              seoKeywords: '',
-              seoSlug,
-              isActive: product?.status === 'active',
-            },
-            options: [],
-            variants: [
-              {
-                sku: (product?.sku || `SKU-${Date.now()}`).trim(),
-                price: product?.price || 0,
-                compareAtPrice: product?.price ? product.price * 1.2 : undefined,
-                currency: 'USD',
-                weight: undefined,
-                barcode: undefined,
-                isActive: true,
-              },
-            ],
-            images:
-              product?.images && product.images.length > 0
-                ? product.images.map((url, index) => ({
-                    imageUrl: url,
-                    altText: product.name,
-                    position: index + 1,
-                    isMain: index === 0,
-                  }))
-                : [],
-          };
-          await createMutation.mutateAsync(completeProductData);
-        }
-        console.log('Product created successfully');
-      } else {
-        // Update existing product
-        const product = payload as Product;
-        const updateData = {
-          name: product.name,
-          description: product.description,
-          isActive: product.status === 'active',
-        };
-        await updateMutation.mutateAsync({ id: product.id, data: updateData });
-        console.log('Product updated successfully');
-      }
+  const handleUpdateProduct = useCallback(async (product: Product) => {
+    try {
+      const updateData = {
+        name: product.name,
+        description: product.description,
+        isActive: product.status === 'active',
+      };
+      await updateMutation.mutateAsync({ id: product.id, data: updateData });
+      console.log('Product updated successfully');
       setIsEditModalOpen(false);
       setSelectedProduct(null);
-      setIsNewProduct(false);
     } catch (error) {
-      console.error('Failed to save product:', error);
-      alert('Failed to save product. Please try again.');
+      console.error('Failed to update product:', error);
+      alert('Failed to update product. Please try again.');
     }
-  }, [isNewProduct, createMutation, updateMutation]);
+  }, [updateMutation]);
 
   const handleDeleteProduct = useCallback(async (productId: number) => {
     if (window.confirm('Are you sure you want to delete this product?')) {
@@ -376,12 +333,22 @@ export default function ProductsPage() {
         onDelete={handleDeleteProduct}
       />
 
+      <ProductCreateModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSave={handleCreateProduct}
+        categories={categories.map(cat => ({
+          id: cat.id.toString(),
+          name: cat.name,
+          count: 0
+        }))}
+      />
+
       <ProductEditModal
         product={selectedProduct}
         isOpen={isEditModalOpen}
         onClose={handleCloseModals}
-        onSave={handleSaveProduct}
-        isNew={isNewProduct}
+        onSave={handleUpdateProduct}
         categories={categories.map(cat => ({
           id: cat.id.toString(),
           name: cat.name,

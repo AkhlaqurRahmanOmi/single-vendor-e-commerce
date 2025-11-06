@@ -1,101 +1,48 @@
 "use client";
+import { useEffect, useState } from 'react';
 import CategoryFilter from '@/components/shop/sections/products/CategoryFilter';
 import Link from 'next/link';
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+
 const PremiumWines = () => {
-    // Sample product data with different categories
-    const premiumProducts = [
-        {
-            id: "1",
-            title: "Cabernet Sauvignon Reserve",
-            category: "Red Wine",
-            price: 4500,
-            currencySymbol: "Ksh",
-            image: "/images/red-wine.png",
-            rating: 4.8
-        },
-        {
-            id: "2",
-            title: "Chardonnay Classic",
-            category: "White Wine",
-            price: 3800,
-            currencySymbol: "Ksh",
-            image: "/images/white-wine.png",
-            rating: 4.6
-        },
-        {
-            id: "3",
-            title: "Pinot Noir Premium",
-            category: "Red Wine",
-            price: 5200,
-            currencySymbol: "Ksh",
-            image: "/images/red-wine.png",
-            rating: 4.9
-        },
-        {
-            id: "4",
-            title: "Sauvignon Blanc",
-            category: "White Wine",
-            price: 3500,
-            currencySymbol: "Ksh",
-            image: "/images/white-wine.png",
-            rating: 4.7
-        },
-        {
-            id: "5",
-            title: "Merlot Heritage",
-            category: "Red Wine",
-            price: 4200,
-            currencySymbol: "Ksh",
-            image: "/images/red-wine.png",
-            rating: 4.5
-        },
-        {
-            id: "6",
-            title: "Riesling Sweet",
-            category: "Sweet Wine",
-            price: 3200,
-            currencySymbol: "Ksh",
-            image: "/images/sweet-wine.png",
-            rating: 4.4
-        },
-        {
-            id: "7",
-            title: "Whiskey Premium",
-            category: "Spirits",
-            price: 8500,
-            currencySymbol: "Ksh",
-            image: "/images/whiskey.png",
-            rating: 4.9
-        },
-        {
-            id: "8",
-            title: "Vodka Classic",
-            category: "Spirits",
-            price: 4500,
-            currencySymbol: "Ksh",
-            image: "/images/vodka.png",
-            rating: 4.6
-        },
-        {
-            id: "9",
-            title: "Craft Beer IPA",
-            category: "Beer",
-            price: 1200,
-            currencySymbol: "Ksh",
-            image: "/images/beer.png",
-            rating: 4.3
-        },
-        {
-            id: "10",
-            title: "Stout Dark",
-            category: "Beer",
-            price: 1100,
-            currencySymbol: "Ksh",
-            image: "/images/stout.png",
-            rating: 4.5
-        }
-    ];
+    const [premiumProducts, setPremiumProducts] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchPremiumProducts = async () => {
+            try {
+                const response = await fetch(
+                    `${API_BASE_URL}/catalog/products?limit=10&isActive=true&sortBy=createdAt&sortOrder=desc`,
+                    { cache: 'no-store' }
+                );
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const products = data.data || [];
+
+                    // Transform API data to match CategoryFilter Product interface
+                    const transformed = products.map((product: any) => ({
+                        id: product.id.toString(),
+                        title: product.name,
+                        category: product.categories?.[0]?.name || 'Uncategorized',
+                        price: product.variants?.[0]?.price || 0,
+                        currencySymbol: 'Ksh',
+                        image: product.images?.[0]?.imageUrl || '/images/placeholder-product.png',
+                        rating: 4.5, // Default rating since API doesn't provide it
+                    }));
+
+                    setPremiumProducts(transformed);
+                }
+            } catch (error) {
+                console.error('Failed to fetch premium products:', error);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchPremiumProducts();
+    }, []);
 
     return (
         <section className="">
@@ -109,15 +56,34 @@ const PremiumWines = () => {
                     </p>
                 </div>
 
-                <CategoryFilter
-                    products={premiumProducts}
-                    showAllTab={true}
-                    allTabLabel="All Products"
-                    className="max-w-7xl mx-auto"
-                />
-                <div className="flex justify-center mt-8">
-                    <Link href="/products" className="btn-shop-gradient px-16 py-2.5">View All Wines</Link>
-                </div>
+                {/* Loading State */}
+                {loading && (
+                    <div className="text-center py-12">
+                        <p className="text-gray-600">Loading products...</p>
+                    </div>
+                )}
+
+                {/* No Products */}
+                {!loading && premiumProducts.length === 0 && (
+                    <div className="text-center py-12">
+                        <p className="text-gray-600">No products available</p>
+                    </div>
+                )}
+
+                {/* Products Grid */}
+                {!loading && premiumProducts.length > 0 && (
+                    <>
+                        <CategoryFilter
+                            products={premiumProducts}
+                            showAllTab={true}
+                            allTabLabel="All Products"
+                            className="max-w-7xl mx-auto"
+                        />
+                        <div className="flex justify-center mt-8">
+                            <Link href="/shop" className="btn-shop-gradient px-16 py-2.5">View All Products</Link>
+                        </div>
+                    </>
+                )}
             </div>
         </section>
     )

@@ -17,45 +17,9 @@ interface BrowsingHistoryProps {
 export default function BrowsingHistory({ products }: BrowsingHistoryProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  // Sample browsing history data
-  const historyProducts: BrowsingHistoryProduct[] = products || [
-    {
-      id: 1,
-      name: "Simonsig Estate Cellars Cabernet Sauvignon",
-      category: "Red Wine",
-      image: "/images/red-wine.png",
-    },
-    {
-      id: 2,
-      name: "Canon 13 Pinot Noir",
-      category: "Red Wine",
-      image: "/images/red-wine.png",
-    },
-    {
-      id: 3,
-      name: "Simonsig Estate Cellars Cabernet Sauvignon",
-      category: "Red Wine",
-      image: "/images/red-wine.png",
-    },
-    {
-      id: 4,
-      name: "Canon 13 Pinot Noir",
-      category: "Red Wine",
-      image: "/images/red-wine.png",
-    },
-    {
-      id: 5,
-      name: "Simonsig Estate Cellars Cabernet Sauvignon",
-      category: "Red Wine",
-      image: "/images/red-wine.png",
-    },
-    {
-      id: 6,
-      name: "Canon 13 Pinot Noir",
-      category: "Red Wine",
-      image: "/images/red-wine.png",
-    },
-  ];
+  // Use provided products or empty array (no mock data)
+  // TODO: Implement client-side browsing history tracking with localStorage
+  const historyProducts: BrowsingHistoryProduct[] = products || [];
 
   const scroll = (direction: "left" | "right") => {
     if (scrollContainerRef.current) {
@@ -67,6 +31,7 @@ export default function BrowsingHistory({ products }: BrowsingHistoryProps) {
     }
   };
 
+  // Don't show section if no browsing history
   if (historyProducts.length === 0) return null;
 
   return (
