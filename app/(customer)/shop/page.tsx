@@ -141,16 +141,24 @@ export default async function ShopPage({
   } catch {}
 
   // Transform products to match ProductCard format
-  const transformedProducts = enrichedProducts.map((product) => ({
-    id: product.id.toString(),
-    title: product.name,
-    category: product.categories?.[0]?.name || 'Uncategorized',
-    price: product.variants?.[0]?.price ?? 0,
-    currencySymbol: 'Ksh',
-    image: product.images?.[0]?.imageUrl || '/images/placeholder-product.png',
-    rating: product.averageRating ?? product.rating ?? 0,
-    ratingCount: product.ratingCount ?? 0,
-  }));
+  const transformedProducts = enrichedProducts.map((product) => {
+    const categoryData = product.productCategories?.[0]?.category;
+    const categoryName = categoryData?.name || 'Uncategorized';
+    const categorySlug = categoryData?.slug || 'uncategorized';
+
+    return {
+      id: product.id.toString(),
+      title: product.name,
+      category: categoryName,
+      categorySlug: categorySlug,
+      price: product.variants?.[0]?.price ?? 0,
+      currencySymbol: 'Ksh',
+      image: product.productImages?.[0]?.imageUrl || '/images/placeholder-product.png',
+      rating: product.averageRating ?? product.rating ?? 0,
+      ratingCount: product.ratingCount ?? 0,
+      variantId: product.variants?.[0]?.id,
+    };
+  });
 
   return (
     <main className="min-h-screen bg-[#FCF9F4]">

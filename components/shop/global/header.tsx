@@ -6,11 +6,25 @@ import CartIcon from "../svgs/cart";
 import WhatsappIcon from "../svgs/whatsapp";
 import { MagnifyingGlassIcon, Bars3Icon, XMarkIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
+import CartDrawer from "./CartDrawer";
+import { useCart } from "@/hooks/useCart";
 
 const Header = () => {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [isCartOpen, setIsCartOpen] = useState(false);
+    const { data: cart } = useCart();
+
+    // Calculate total items in cart
+    const cartItemCount = cart?.items?.reduce((total, item) => total + item.quantity, 0) || 0;
+
+    console.log('🎯 [Header] Rendered', {
+        hasCart: !!cart,
+        cartId: cart?.id,
+        cartItemCount,
+        itemsInCart: cart?.items?.length || 0,
+        isCartOpen,
+    });
 
     const navigation = [
         {
@@ -111,9 +125,14 @@ const Header = () => {
                             </Link>
                             <button
                                 onClick={() => setIsCartOpen(true)}
-                                className="hover:opacity-80 transition-opacity"
+                                className="relative hover:opacity-80 transition-opacity"
                             >
                                 <CartIcon />
+                                {cartItemCount > 0 && (
+                                    <span className="absolute -top-2 -right-2 bg-shop-primary text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                                        {cartItemCount > 99 ? '99+' : cartItemCount}
+                                    </span>
+                                )}
                             </button>
                         </div>
 
@@ -124,9 +143,14 @@ const Header = () => {
                             </Link>
                             <button
                                 onClick={() => setIsCartOpen(true)}
-                                className="hover:opacity-80 transition-opacity"
+                                className="relative hover:opacity-80 transition-opacity"
                             >
                                 <CartIcon />
+                                {cartItemCount > 0 && (
+                                    <span className="absolute -top-2 -right-2 bg-shop-primary text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                                        {cartItemCount > 99 ? '99+' : cartItemCount}
+                                    </span>
+                                )}
                             </button>
                             <button
                                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -221,61 +245,7 @@ const Header = () => {
             </div>
 
             {/* Cart Drawer */}
-            <div className={`fixed inset-0 z-50 transition-all duration-300 ease-in-out ${isCartOpen ? 'opacity-100 visible' : 'opacity-0 invisible'}`}>
-                {/* Backdrop */}
-                <div
-                    className="absolute inset-0 bg-black/80"
-                    onClick={() => setIsCartOpen(false)}
-                ></div>
-
-                {/* Cart Drawer */}
-                <div className={`absolute right-0 top-0 h-full w-full max-w-[350px] bg-white shadow-xl transform transition-transform duration-300 ease-in-out ${isCartOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-                    <div className="flex flex-col h-full">
-                        {/* Cart Header */}
-                        <div className="flex items-center justify-between p-6 border-b border-gray-200">
-                            <h2 className="text-xl font-bold text-gray-900">Shopping Cart</h2>
-                            <button
-                                onClick={() => setIsCartOpen(false)}
-                                className="hover:opacity-80 transition-opacity"
-                            >
-                                <XMarkIcon className="w-6 h-6" />
-                            </button>
-                        </div>
-
-                        {/* Cart Content */}
-                        <div className="flex-1 overflow-y-auto p-6">
-                            {/* Empty Cart State */}
-                            <div className="flex flex-col items-center justify-center h-full text-center">
-                                <CartIcon className="w-16 h-16 text-gray-300 mb-4" />
-                                <h3 className="text-lg font-semibold text-gray-900 mb-2">Your cart is empty</h3>
-                                <p className="text-gray-500 mb-6">Add some items to get started</p>
-                                <button
-                                    onClick={() => setIsCartOpen(false)}
-                                    className="bg-shop-gradient text-white px-6 py-3 rounded-lg font-semibold hover:opacity-90 transition-opacity"
-                                >
-                                    Continue Shopping
-                                </button>
-                            </div>
-
-                            {/* Cart Items would go here */}
-                            {/* <div className="space-y-4">
-                                Cart items will be rendered here
-                            </div> */}
-                        </div>
-
-                        {/* Cart Footer */}
-                        <div className="border-t border-gray-200 p-6">
-                            <div className="flex justify-between items-center mb-4">
-                                <span className="text-lg font-semibold text-gray-900">Total:</span>
-                                <span className="text-lg font-bold text-gray-900">$0.00</span>
-                            </div>
-                            <button className="w-full bg-shop-gradient text-white py-3 rounded-lg font-semibold hover:opacity-90 transition-opacity">
-                                Proceed to Checkout
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
         </header>
     )
 }

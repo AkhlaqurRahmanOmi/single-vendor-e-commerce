@@ -19,16 +19,18 @@ import {
 
 export default function CartPage() {
   const router = useRouter();
-  const { data: cart, isLoading, error } = useCart();
+  // Disabled cart API calls since endpoints don't exist
+  const cart = null;
+  const isLoading = false;
+  const error = null;
+  const cartSummary = null;
   const [shippingAmount, setShippingAmount] = useState(0);
   const [discount, setDiscount] = useState(0);
-  const [taxRate] = useState(0.16); // 16% VAT for Kenya
 
-  // Get cart summary with discount, tax, and shipping
-  const { data: cartSummary } = useCartSummary(cart?.id || null, {
-    discount,
-    taxRate,
-    shippingAmount,
+  console.log('📄 [CartPage] Cart summary', {
+    subtotal: cartSummary?.subtotal,
+    discount: cartSummary?.discount,
+    total: cartSummary?.total,
   });
 
   const updateItemMutation = useUpdateCartItem();
@@ -100,34 +102,8 @@ export default function CartPage() {
     router.push("/checkout");
   };
 
-  // Show loading state
-  if (isLoading) {
-    return (
-      <div className="bg-[#FCF9F4] min-h-screen">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="text-center py-12">
-            <p className="text-gray-600 text-lg">Loading cart...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Show error state
-  if (error) {
-    return (
-      <div className="bg-[#FCF9F4] min-h-screen">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="text-center py-12">
-            <p className="text-red-600 text-lg">Failed to load cart</p>
-            <p className="text-gray-500 text-sm mt-2">
-              Please make sure you are logged in
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Cart functionality disabled - show empty cart message
+  const cartItems: CartItem[] = [];
 
   return (
     <div className="bg-[#FCF9F4] min-h-screen">

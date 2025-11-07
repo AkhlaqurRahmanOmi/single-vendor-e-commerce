@@ -14,10 +14,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "Admin Dashboard",
-  description: "Admin dashboard with real API integration",
-};
+// export const metadata: Metadata = {
+//   title: "Admin Dashboard",
+//   description: "Admin dashboard with real API integration",
+// };
 
 export default function RootLayout({
   children,

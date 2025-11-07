@@ -30,12 +30,14 @@ const BeersSpirits = () => {
                     const transformed = products.map((product: any) => ({
                         id: product.id.toString(),
                         title: product.name,
-                        category: product.categories?.[0]?.name || 'Uncategorized',
+                        category: product.productCategories?.[0]?.category?.name || 'Uncategorized',
+                        categorySlug: product.productCategories?.[0]?.category?.slug || 'uncategorized',
                         price: product.variants?.[0]?.price || 0,
                         currencySymbol: 'Ksh',
-                        image: product.images?.[0]?.imageUrl || '/images/placeholder-product.png',
+                        image: product.productImages?.[0]?.imageUrl || '/images/placeholder-product.png',
                         rating: 4.5, // Default rating
                         ratingCount: 0,
+                        variantId: product.variants?.[0]?.id,
                     }));
 
                     setBeersSpiritsProducts(transformed);

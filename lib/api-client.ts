@@ -100,7 +100,8 @@ class ApiClient {
         const originalRequest = error.config as any;
 
         // Log error in development with safe, readable payload
-        if (process.env.NODE_ENV === "development") {
+        // Skip logging for 401 errors (expected when user not authenticated)
+        if (process.env.NODE_ENV === "development" && error?.response?.status !== 401) {
           const baseURL = originalRequest?.baseURL || this.client?.defaults?.baseURL || '';
           const partialUrl = originalRequest?.url || '';
           const fullUrl = `${baseURL?.replace(/\/$/, '')}${partialUrl?.startsWith('/') ? '' : '/'}${partialUrl}`;

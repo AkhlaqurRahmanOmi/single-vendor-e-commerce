@@ -15,17 +15,13 @@ import { useCreateOrder } from "@/hooks/useOrders";
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { data: cart, isLoading: cartLoading, error: cartError } = useCart();
-  const [shippingAmount] = useState(0); // Free shipping
-  const [discount] = useState(0); // No discount for now
-  const [taxRate] = useState(0.16); // 16% VAT for Kenya
-
-  // Get cart summary
-  const { data: cartSummary } = useCartSummary(cart?.id || null, {
-    discount,
-    taxRate,
-    shippingAmount,
-  });
+  // Disabled cart API calls since endpoints don't exist
+  const cart = null;
+  const cartLoading = false;
+  const cartError = null;
+  const cartSummary = null;
+  const [shippingAmount] = useState(0);
+  const [discount] = useState(0);
 
   const createOrderMutation = useCreateOrder();
 
@@ -68,39 +64,22 @@ export default function CheckoutPage() {
   >({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Show loading state
-  if (cartLoading) {
+  // Cart functionality disabled - redirect to shop
+  const cartItems: any[] = [];
+  
+  if (cartItems.length === 0) {
     return (
       <div className="bg-[#FCF9F4] min-h-screen">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="text-center py-12">
-            <p className="text-gray-600 text-lg">Loading checkout...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Show error if cart fails to load
-  if (cartError || !cart) {
-    return (
-      <div className="bg-[#FCF9F4] min-h-screen">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="text-center py-12">
-            <p className="text-red-600 text-lg">Failed to load cart</p>
-            <Link href="/cart" className="text-shop-primary hover:underline mt-4 inline-block">
-              Return to cart
+            <p className="text-gray-600 text-lg">Cart is empty</p>
+            <Link href="/shop" className="text-shop-primary hover:underline mt-4 inline-block">
+              Continue Shopping
             </Link>
           </div>
         </div>
       </div>
     );
-  }
-
-  // Redirect if cart is empty
-  if (cartItems.length === 0) {
-    router.push("/cart");
-    return null;
   }
 
   const validateForm = (): boolean => {

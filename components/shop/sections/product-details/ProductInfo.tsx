@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useCart, useAddToCart } from "@/hooks/useCart";
+import { useCart, useAddToCurrentCart } from "@/hooks/useCart";
 
 interface ProductInfoProps {
   product: {
@@ -32,8 +32,7 @@ export default function ProductInfo({ product }: ProductInfoProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
-  const { data: cart } = useCart();
-  const addToCartMutation = useAddToCart();
+  const addToCartMutation = useAddToCurrentCart();
 
   const handleQuantityChange = (change: number) => {
     const newQuantity = quantity + change;
@@ -43,21 +42,18 @@ export default function ProductInfo({ product }: ProductInfoProps) {
   };
 
   const handleAddToCart = async () => {
-    if (!cart || !product.variantId) {
-      // If no cart, redirect to login
-      router.push("/login");
+    if (!product.id || !product.variantId) {
+      alert("Product information is missing. Please try again.");
       return;
     }
 
     setIsAdding(true);
     try {
       await addToCartMutation.mutateAsync({
-        cartId: cart.id,
         variantId: product.variantId,
         quantity,
       });
 
-      // Show success message
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 3000);
     } catch (error) {
