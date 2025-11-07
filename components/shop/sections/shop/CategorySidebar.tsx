@@ -8,6 +8,7 @@ interface Category {
   name: string;
   slug: string;
   parentId: number | null;
+  productCount?: number;
   children?: Category[];
 }
 
@@ -31,11 +32,12 @@ export default function CategorySidebar() {
       const response = await fetch(`${API_BASE_URL}/catalog/categories`);
       if (!response.ok) throw new Error('Failed to fetch categories');
 
-      const data = await response.json();
-      setCategories(data.categories || []);
+      const result = await response.json();
+      const categoriesData = result.data || [];
+      setCategories(categoriesData);
 
       // Auto-expand parent categories
-      const parentIds = (data.categories || [])
+      const parentIds = categoriesData
         .filter((cat: Category) => cat.children && cat.children.length > 0)
         .map((cat: Category) => cat.id);
       setExpandedCategories(parentIds);
@@ -71,10 +73,9 @@ export default function CategorySidebar() {
     router.push(`/shop?${params.toString()}`);
   };
 
-  // Count products per category (TODO: Get from API)
+  // Count products per category
   const getProductCount = (category: Category): number => {
-    // In future, the API should provide product counts
-    return 0;
+    return category.productCount || 0;
   };
 
   if (loading) {
@@ -127,7 +128,9 @@ export default function CategorySidebar() {
                   )}
                   <span className="font-medium text-gray-700">{category.name}</span>
                 </button>
-                {/* Product count would go here if available from API */}
+                {getProductCount(category) > 0 && (
+                  <span className="text-xs text-gray-500">({getProductCount(category)})</span>
+                )}
               </div>
 
               {/* Subcategories */}
@@ -144,6 +147,9 @@ export default function CategorySidebar() {
                       }`}
                     >
                       <span className="text-sm text-gray-600">{sub.name}</span>
+                      {getProductCount(sub) > 0 && (
+                        <span className="text-xs text-gray-400">({getProductCount(sub)})</span>
+                      )}
                     </button>
                   ))}
                 </div>

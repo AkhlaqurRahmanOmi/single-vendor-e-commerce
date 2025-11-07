@@ -53,28 +53,51 @@ async function getProductData(productId: string) {
     const json = await response.json();
     const product = json?.data ?? json; // Support both wrapped and direct responses
 
+    // Extract category information
+    const categoryData = product.productCategories?.[0]?.category;
+    const categoryName = categoryData?.name || 'Uncategorized';
+    const parentCategoryName = categoryData?.parent?.name;
+    const categorySlug = categoryData?.slug || '';
+
+    // Get product attributes
+    const attributes: any = {};
+    if (product.productAttributes && Array.isArray(product.productAttributes)) {
+      product.productAttributes.forEach((attr: any) => {
+        attributes[attr.name] = attr.value;
+      });
+    }
+
+    // Calculate inventory quantity from variantInventories
+    const inventoryQuantity = product.variants?.[0]?.variantInventories?.reduce(
+      (sum: number, inv: any) => sum + (inv.quantity || 0),
+      0
+    ) || 0;
+
     return {
       id: product.id,
       name: product.name,
-      category: product.categories?.[0]?.name || 'Uncategorized',
-      categoryId: product.categories?.[0]?.id,
+      category: categoryName,
+      parentCategory: parentCategoryName,
+      categorySlug: categorySlug,
+      categoryId: categoryData?.id,
       price: product.variants?.[0]?.price || 0,
       currency: 'KShs',
       rating: 4.5, // TODO: Connect to reviews API
       reviewCount: 0, // TODO: Connect to reviews API
       description: product.description,
-      inStock: (product.variants?.[0]?.inventoryQuantity || 0) > 0,
-      stockQuantity: product.variants?.[0]?.inventoryQuantity || 0,
+      inStock: inventoryQuantity > 0,
+      stockQuantity: inventoryQuantity,
       variantId: product.variants?.[0]?.id,
-      images: product.images?.map((img: any) => img.imageUrl) || ['/images/placeholder-product.png'],
+      images: product.productImages?.map((img: any) => img.imageUrl) || ['/images/placeholder-product.png'],
       sku: product.variants?.[0]?.sku || '',
       specifications: {
-        category: product.categories?.[0]?.name || 'N/A',
-        body: 'N/A', // Not in API
-        aroma: 'N/A', // Not in API
-        alcohol: 'N/A', // Not in API
-        region: 'N/A', // Not in API
-        drinkRating: 'N/A', // Not in API
+        category: categoryName,
+        body: attributes['Body'] || 'N/A',
+        aroma: attributes['Aroma'] || 'N/A',
+        alcohol: attributes['Alcohol Content'] || 'N/A',
+        region: attributes['Region'] || 'N/A',
+        wineCategory: attributes['Wine Category'] || attributes['Beer Type'] || attributes['Spirit Type'] || 'N/A',
+        vintage: attributes['Vintage'] || 'N/A',
       },
     };
   } catch (error) {
@@ -112,8 +135,8 @@ async function getRelatedProducts(categoryId?: number, currentProductId?: number
       .map((product: any) => ({
         id: product.id.toString(),
         name: product.name,
-        image: product.images?.[0]?.imageUrl || '/images/placeholder-product.png',
-        category: product.categories?.[0]?.name || 'Uncategorized',
+        image: product.productImages?.[0]?.imageUrl || '/images/placeholder-product.png',
+        category: product.productCategories?.[0]?.category?.name || 'Uncategorized',
         price: product.variants?.[0]?.price || 0,
         currency: 'KShs',
         rating: 4.5, // TODO: Connect to reviews API
@@ -186,10 +209,10 @@ export default async function ProductDetailPage(props: {
           </a>
           <span>/</span>
           <a
-            href={`/shop?category=${params.category}`}
+            href={`/shop?category=${product.categoryId}`}
             className="hover:text-shop-primary"
           >
-            {product.category}
+            {product.parentCategory || product.category}
           </a>
           <span>/</span>
           <span className="text-gray-900">

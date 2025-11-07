@@ -1,6 +1,18 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Configure external images
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
+        port: '',
+        pathname: '/**',
+      },
+    ],
+  },
+
   async rewrites() {
     return [
       {
@@ -9,10 +21,10 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  
+
   // Configure external packages for server components
   serverExternalPackages: [],
-  
+
   // Configure headers for CORS and security
   async headers() {
     return [
