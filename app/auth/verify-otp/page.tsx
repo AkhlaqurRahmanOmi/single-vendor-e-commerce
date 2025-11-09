@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { AuthCard } from "@/components/auth/auth-card"
 import { OtpForm, type OtpFormData } from "@/components/auth/otp-form"
 import { apiClient } from "@/lib/api-client"
+import { tokenStorage } from "@/lib/token-storage"
 
 function VerifyOtpContent() {
   const [isLoading, setIsLoading] = useState(false)
@@ -37,11 +38,42 @@ function VerifyOtpContent() {
       
       if (response.success) {
         setSuccess(true)
-        
+
+        // Backend auto-logs in user after OTP verification
+        // Store tokens if provided (registration flow)
+        if (response.data && response.data.accessToken) {
+          const { accessToken, refreshToken, user, roles } = response.data;
+
+          // Store authentication data
+          tokenStorage.setTokens(accessToken, refreshToken);
+          tokenStorage.setUser(user);
+          tokenStorage.setRoles(roles || []);
+
+          // Set cookies for middleware
+          if (typeof document !== 'undefined') {
+            document.cookie = `auth-token=${accessToken}; path=/; max-age=3600; samesite=strict`;
+            document.cookie = `user-data=${JSON.stringify({ roles: (roles || []).map((r: any) => r.name) })}; path=/; max-age=3600; samesite=strict`;
+          }
+
+          // Merge anonymous cart with user cart
+          try {
+            const sessionId = localStorage.getItem('cart-session-id');
+            if (sessionId) {
+              console.log('🛒 Merging anonymous cart with user cart after verification...');
+              await apiClient.post('/cart/merge', { sessionId });
+              localStorage.removeItem('cart-session-id');
+              console.log('✅ Cart merged successfully');
+            }
+          } catch (mergeError) {
+            console.error('⚠️ Cart merge failed (non-critical):', mergeError);
+          }
+        }
+
         // Handle different verification types
         if (type === 'registration') {
+          // User is now auto-logged in, redirect to shop
           setTimeout(() => {
-            router.push('/auth/login?message=Email verified successfully. Please sign in.')
+            router.push('/?message=Account verified successfully!')
           }, 2000)
         } else if (type === 'login') {
           // For login OTP, redirect to dashboard

@@ -114,6 +114,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
         tokenStorage.setUser(userData);
         tokenStorage.setRoles(userRoles);
 
+        // Merge anonymous cart with user cart after login
+        try {
+          const sessionId = localStorage.getItem('cart-session-id');
+          if (sessionId) {
+            console.log('🛒 Merging anonymous cart with user cart...');
+            await apiClient.post('/cart/merge', { sessionId });
+            // Remove session ID after successful merge
+            localStorage.removeItem('cart-session-id');
+            console.log('✅ Cart merged successfully');
+          }
+        } catch (mergeError) {
+          // Log error but don't fail login if merge fails
+          console.error('⚠️ Cart merge failed (non-critical):', mergeError);
+        }
+
         // Set cookies for middleware (server-side auth check)
         if (typeof document !== 'undefined') {
           document.cookie = `auth-token=${accessToken}; path=/; max-age=3600; samesite=strict`;

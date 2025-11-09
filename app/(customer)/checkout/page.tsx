@@ -15,21 +15,29 @@ import { useCreateOrder } from "@/hooks/useOrders";
 
 export default function CheckoutPage() {
   const router = useRouter();
-  // Disabled cart API calls since endpoints don't exist
-  const cart = null;
-  const cartLoading = false;
-  const cartError = null;
-  const cartSummary = null;
   const [shippingAmount] = useState(0);
   const [discount] = useState(0);
+
+  // Get current cart
+  const { data: cart, isLoading: cartLoading, error: cartError } = useCart();
+
+  // Get cart summary with discount and shipping
+  const { data: cartSummary } = useCartSummary(
+    cart?.id || 0,
+    {
+      discount,
+      taxRate: 0,
+      shippingAmount,
+    }
+  );
 
   const createOrderMutation = useCreateOrder();
 
   // Transform cart items to checkout format
   const cartItems = useMemo(() => {
-    if (!cart?.items) return [];
+    if (!cart?.cartItems) return [];
 
-    return cart.items.map((item) => ({
+    return cart.cartItems.map((item) => ({
       id: item.id.toString(),
       name: item.variant.product.name,
       category: "Product",
@@ -40,7 +48,7 @@ export default function CheckoutPage() {
       quantity: item.quantity,
       currency: "KShs",
     }));
-  }, [cart?.items]);
+  }, [cart?.cartItems]);
 
   const [billingData, setBillingData] = useState<BillingShippingData>({
     email: "",
@@ -63,24 +71,6 @@ export default function CheckoutPage() {
     Partial<Record<keyof BillingShippingData, string>>
   >({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Cart functionality disabled - redirect to shop
-  const cartItems: any[] = [];
-  
-  if (cartItems.length === 0) {
-    return (
-      <div className="bg-[#FCF9F4] min-h-screen">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="text-center py-12">
-            <p className="text-gray-600 text-lg">Cart is empty</p>
-            <Link href="/shop" className="text-shop-primary hover:underline mt-4 inline-block">
-              Continue Shopping
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   const validateForm = (): boolean => {
     const newErrors: Partial<Record<keyof BillingShippingData, string>> = {};
@@ -151,7 +141,7 @@ export default function CheckoutPage() {
       // Prepare order data
       const orderData = {
         userId: cart.userId,
-        items: cart.items.map((item) => ({
+        items: cart.cartItems.map((item) => ({
           variantId: item.variantId,
           quantity: item.quantity,
         })),
@@ -204,6 +194,35 @@ export default function CheckoutPage() {
       setIsSubmitting(false);
     }
   };
+
+  // Loading state
+  if (cartLoading) {
+    return (
+      <div className="bg-[#FCF9F4] min-h-screen">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center py-12">
+            <p className="text-gray-600 text-lg">Loading checkout...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Empty cart state
+  if (!cart || cartItems.length === 0) {
+    return (
+      <div className="bg-[#FCF9F4] min-h-screen">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center py-12">
+            <p className="text-gray-600 text-lg">Your cart is empty</p>
+            <Link href="/shop" className="text-shop-primary hover:underline mt-4 inline-block">
+              Continue Shopping
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-[#FCF9F4] min-h-screen">

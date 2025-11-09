@@ -22,7 +22,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
     hasError: !!error,
     hasCart: !!cart,
     cartId: cart?.id,
-    itemCount: cart?.items?.length || 0,
+    itemCount: cart?.cartItems?.length || 0,
   });
 
   const handleUpdateQuantity = async (itemId: number, quantity: number) => {
@@ -82,8 +82,8 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   };
 
   const calculateTotal = () => {
-    if (!cart?.items) return 0;
-    return cart.items.reduce((total, item) => {
+    if (!cart?.cartItems) return 0;
+    return cart.cartItems.reduce((total, item) => {
       return total + item.variant.price * item.quantity;
     }, 0);
   };
@@ -150,7 +150,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
             )}
 
             {/* Empty Cart State */}
-            {!isLoading && !error && (!cart?.items || cart.items.length === 0) && (
+            {!isLoading && !error && (!cart?.cartItems || cart.cartItems.length === 0) && (
               <div className="flex flex-col items-center justify-center h-full text-center">
                 <CartIcon className="w-16 h-16 text-gray-300 mb-4" />
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">
@@ -169,9 +169,9 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
             )}
 
             {/* Cart Items */}
-            {!isLoading && !error && cart?.items && cart.items.length > 0 && (
+            {!isLoading && !error && cart?.cartItems && cart.cartItems.length > 0 && (
               <div className="space-y-4">
-                {cart.items.map((item) => (
+                {cart.cartItems.map((item) => (
                   <div
                     key={item.id}
                     className="flex gap-4 p-4 bg-gray-50 rounded-lg"
@@ -247,7 +247,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
           </div>
 
           {/* Cart Footer */}
-          {!isLoading && !error && cart?.items && cart.items.length > 0 && (
+          {!isLoading && !error && cart?.cartItems && cart.cartItems.length > 0 && (
             <div className="border-t border-gray-200 p-6 space-y-4">
               <div className="flex justify-between items-center">
                 <span className="text-lg font-semibold text-gray-900">

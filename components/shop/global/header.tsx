@@ -16,13 +16,13 @@ const Header = () => {
     const { data: cart } = useCart();
 
     // Calculate total items in cart
-    const cartItemCount = cart?.items?.reduce((total, item) => total + item.quantity, 0) || 0;
+    const cartItemCount = cart?.cartItems?.reduce((total, item) => total + item.quantity, 0) || 0;
 
     console.log('🎯 [Header] Rendered', {
         hasCart: !!cart,
         cartId: cart?.id,
         cartItemCount,
-        itemsInCart: cart?.items?.length || 0,
+        itemsInCart: cart?.cartItems?.length || 0,
         isCartOpen,
     });
 

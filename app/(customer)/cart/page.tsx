@@ -19,13 +19,21 @@ import {
 
 export default function CartPage() {
   const router = useRouter();
-  // Disabled cart API calls since endpoints don't exist
-  const cart = null;
-  const isLoading = false;
-  const error = null;
-  const cartSummary = null;
   const [shippingAmount, setShippingAmount] = useState(0);
   const [discount, setDiscount] = useState(0);
+
+  // Get current cart
+  const { data: cart, isLoading, error } = useCart();
+
+  // Get cart summary with discount and shipping
+  const { data: cartSummary } = useCartSummary(
+    cart?.id || 0,
+    {
+      discount,
+      taxRate: 0,
+      shippingAmount,
+    }
+  );
 
   console.log('📄 [CartPage] Cart summary', {
     subtotal: cartSummary?.subtotal,
@@ -38,9 +46,9 @@ export default function CartPage() {
 
   // Transform API cart items to CartItem format for the component
   const cartItems: CartItem[] = useMemo(() => {
-    if (!cart?.items) return [];
+    if (!cart?.cartItems) return [];
 
-    return cart.items.map((item) => ({
+    return cart.cartItems.map((item) => ({
       id: item.id.toString(),
       name: item.variant.product.name,
       category: "Product", // TODO: Add category to API response
@@ -51,7 +59,7 @@ export default function CartPage() {
       quantity: item.quantity,
       currency: "KShs",
     }));
-  }, [cart?.items]);
+  }, [cart?.cartItems]);
 
   const handleUpdateQuantity = async (itemId: string, quantity: number) => {
     if (!cart) return;
@@ -101,9 +109,6 @@ export default function CartPage() {
   const handleCheckout = () => {
     router.push("/checkout");
   };
-
-  // Cart functionality disabled - show empty cart message
-  const cartItems: CartItem[] = [];
 
   return (
     <div className="bg-[#FCF9F4] min-h-screen">

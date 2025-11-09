@@ -1,4 +1,4 @@
-/**
+ /**
  * TanStack Query hooks for Shopping Cart operations
  */
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -66,14 +66,18 @@ export function useCart() {
     queryFn: async () => {
       const token = tokenStorage.getAccessToken();
 
+      let response;
       if (token) {
-        return await apiClient.get<Cart>("/cart/current");
+        response = await apiClient.get<Cart>("/cart/current");
       } else {
         const sessionId = getOrCreateSessionId();
-        return await apiClient.get<Cart>(
+        response = await apiClient.get<Cart>(
           `/cart/current?sessionId=${sessionId}`
         );
       }
+
+      // Extract cart from response.data
+      return response.data;
     },
     staleTime: 30000,
   });
@@ -84,7 +88,8 @@ export function useCartDetails(cartId: number | null) {
     queryKey: ["cart", cartId, "details"],
     queryFn: async () => {
       if (!cartId || isNaN(Number(cartId))) return null;
-      return await apiClient.get<Cart>(`/cart/${Number(cartId)}`);
+      const response = await apiClient.get<Cart>(`/cart/${Number(cartId)}`);
+      return response.data;
     },
     enabled: !!cartId && !isNaN(Number(cartId)),
     staleTime: 30000,
@@ -118,7 +123,8 @@ export function useCartSummary(
       const url = `/cart/${Number(cartId)}/summary${
         queryParams.toString() ? "?" + queryParams.toString() : ""
       }`;
-      return await apiClient.get<CartSummary>(url);
+      const response = await apiClient.get<CartSummary>(url);
+      return response.data;
     },
     enabled: !!cartId && !isNaN(Number(cartId)),
     staleTime: 30000,
@@ -134,13 +140,14 @@ export function useAddToCart() {
       variantId: number;
       quantity: number;
     }) => {
-      return await apiClient.post<CartItem>(
+      const response = await apiClient.post<CartItem>(
         `/cart/${Number(data.cartId)}/items`,
         {
           variantId: Number(data.variantId),
           quantity: Number(data.quantity),
         }
       );
+      return response.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cart"] });
@@ -157,11 +164,6 @@ export function useUpdateCartItem() {
       itemId: number;
       quantity: number;
     }) => {
-      const token = tokenStorage.getAccessToken();
-      if (!token) {
-        throw new Error("Authentication required to update cart items");
-      }
-
       return await apiClient.patch(
         `/cart/${Number(data.cartId)}/items/${Number(data.itemId)}`,
         { quantity: Number(data.quantity) }
@@ -178,11 +180,6 @@ export function useRemoveCartItem() {
 
   return useMutation({
     mutationFn: async (data: { cartId: number; itemId: number }) => {
-      const token = tokenStorage.getAccessToken();
-      if (!token) {
-        throw new Error("Authentication required to remove cart items");
-      }
-
       await apiClient.delete(
         `/cart/${Number(data.cartId)}/items/${Number(data.itemId)}`
       );
@@ -198,11 +195,6 @@ export function useClearCart() {
 
   return useMutation({
     mutationFn: async (cartId: number) => {
-      const token = tokenStorage.getAccessToken();
-      if (!token) {
-        throw new Error("Authentication required to clear cart");
-      }
-
       await apiClient.delete(`/cart/${Number(cartId)}/items`);
     },
     onSuccess: () => {
@@ -214,15 +206,11 @@ export function useClearCart() {
 export function useValidateCart() {
   return useMutation({
     mutationFn: async (cartId: number) => {
-      const token = tokenStorage.getAccessToken();
-      if (!token) {
-        throw new Error("Authentication required for checkout validation");
-      }
-
-      return await apiClient.post<{
+      const response = await apiClient.post<{
         isValid: boolean;
         issues: string[];
       }>(`/cart/${Number(cartId)}/validate`);
+      return response.data;
     },
   });
 }
@@ -245,7 +233,7 @@ export function useMergeCart() {
       });
 
       localStorage.removeItem("cart-session-id");
-      return response;
+      return response.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cart"] });
@@ -260,50 +248,30 @@ export function useAddToCurrentCart() {
     mutationFn: async (data: { variantId: number; quantity: number }) => {
       const token = tokenStorage.getAccessToken();
 
+      // Step 1: Get or create cart using /cart/current
+      let cartResponse;
       if (!token) {
-        // For unauthenticated users, we need to create a cart first
-        // Since /cart/current is failing, try a different approach
+        // For unauthenticated users, pass sessionId as query param
         const sessionId = getOrCreateSessionId();
-
-        // Try to create a cart by posting to a create endpoint or use a different flow
-        // This might need to be adjusted based on your backend API
-        try {
-          // Option 1: Try to create cart first
-          const cart = await apiClient.post<Cart>("/cart", { sessionId });
-
-          return await apiClient.post<CartItem>(
-            `/cart/${Number(cart.id)}/items`,
-            {
-              variantId: Number(data.variantId),
-              quantity: Number(data.quantity),
-            }
-          );
-        } catch (error) {
-          // Option 2: If that fails, maybe the backend creates cart automatically when adding items
-          // Try posting to a generic cart endpoint
-          return await apiClient.post<CartItem>("/cart/items", {
-            sessionId,
-            variantId: Number(data.variantId),
-            quantity: Number(data.quantity),
-          });
-        }
+        cartResponse = await apiClient.get<Cart>(`/cart/current?sessionId=${sessionId}`);
       } else {
-        // For authenticated users, try the original flow
-        try {
-          const cart = await apiClient.get<Cart>("/cart/current");
-          return await apiClient.post<CartItem>(
-            `/cart/${Number(cart.id)}/items`,
-            {
-              variantId: Number(data.variantId),
-              quantity: Number(data.quantity),
-            }
-          );
-        } catch (error) {
-          throw new Error(
-            "Failed to add item to cart. Please try logging out and back in."
-          );
-        }
+        // For authenticated users, no sessionId needed (uses JWT)
+        cartResponse = await apiClient.get<Cart>("/cart/current");
       }
+
+      // Extract cart from response.data
+      const cart = cartResponse.data;
+
+      // Step 2: Add item to the cart
+      const itemResponse = await apiClient.post<CartItem>(
+        `/cart/${Number(cart.id)}/items`,
+        {
+          variantId: Number(data.variantId),
+          quantity: Number(data.quantity),
+        }
+      );
+
+      return itemResponse.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cart"] });
